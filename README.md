@@ -1,6 +1,6 @@
 # Sol Rally
 
-> Browser-based 3D kart racing powered by Solana and MagicBlock.
+> Browser-based cross-chain 3D kart racing powered by Solana and MagicBlock.
 
 [Play Sol Rally](https://solrally.vercel.app/)
 
