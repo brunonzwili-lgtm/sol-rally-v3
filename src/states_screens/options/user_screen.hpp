@@ -71,6 +71,12 @@ private:
     /** User name entry field. */
     GUIEngine::TextBoxWidget *m_username_tb;
 
+    /** Password entry field. */
+    GUIEngine::TextBoxWidget *m_password_tb;
+
+    /** Repeat password entry field (register only). */
+    GUIEngine::TextBoxWidget *m_repeat_password_tb;
+
     /** Which of the two account forms is showing. Register asks for a
      *  confirmation field and needs a wallet; login does not. */
     enum AccountMode { MODE_LOGIN = 0, MODE_REGISTER } m_mode;
@@ -78,7 +84,7 @@ private:
     /** Label field for warning and error messages. */
     GUIEngine::LabelWidget * m_info_widget;
 
-    /** Arkiv/EVM wallet address, shown under the Connect Wallet button. */
+    /** Neon/EVM wallet address, shown under the Connect Wallet button. */
     GUIEngine::LabelWidget * m_wallet_label;
 
 
@@ -97,6 +103,19 @@ private:
      *  used directly without waiting to confirm the account. */
     bool m_auto_login;
 
+    /** What the player asked for while the Neon module was still loading.
+     *  The request is replayed once the import settles, so a click on the
+     *  account screen never fails just because the module was not up yet. */
+    enum PendingAction { PA_NONE = 0, PA_LOGIN, PA_REGISTER, PA_CONNECT }
+                          m_pending_action;
+
+    /** Seconds spent waiting for the pending action's module import. */
+    float m_pending_elapsed;
+
+    /** True while this screen is the very first one, i.e. the player has not
+     *  reached the menu yet. Cancel means "play as guest" then, not "exit". */
+    bool m_is_first_screen;
+
     void selectUser(int index);
     void makeEntryFieldsVisible();
     void login();
@@ -104,6 +123,17 @@ private:
     void deletePlayer();
     void doDeletePlayer();
     PlayerProfile* getSelectedPlayer();
+
+    /** Begin the wallet handshake; the module must be ready first. */
+    void startWalletConnect();
+
+    /** Leave the account screen without a wallet: adopt the typed nickname
+     *  (if any) as the local profile and go to the main menu. */
+    void continueAsGuest();
+
+    /** Run whatever was deferred until the Neon module finished loading.
+     *  Returns true while the screen is still waiting on it. */
+    bool updatePendingAction(float dt);
 
     /** Read the name/password/nickname fields and create an account. */
     void doRegister();
@@ -128,7 +158,7 @@ private:
 
     /** Apply a successful sign-in: adopt the nickname as the local profile
      *  name so it carries through high scores and story mode, and push it to
-     *  Arkiv so it follows the player to another browser. */
+     *  Neon so it follows the player to another browser. */
     void applySignedInIdentity();
 
     /** Copy the signed-in account's name/nickname into the entry fields. */
