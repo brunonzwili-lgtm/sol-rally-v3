@@ -1,25 +1,23 @@
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>Sol Rally</title>
+<title>Neon Rally</title>
 <link rel="icon" type="image/png" href="/solrally_64.png">
-<script src="/game/supertuxkart.js"></script>
-    <script type="module">import("/arkiv.js").catch(function () {});</script>
-    <script>
-      //emscripten only tells us if the runtime is ready once it starts main
-      //so cancel running main the first time around so we can store when it is ready
-      globalThis.ready = false;
-      var real_run = run;
-      run = () => {
-        if (globalThis.ready) {
-          real_run();
-        }
-        globalThis.ready = true;
-      }
-    </script>
-    <script src="script.js" type="module" defer></script>
+<script src="/db.js?v=55"></script>
+<script>
+  var Module = {
+    canvas: "canvas",
+    noInitialRun: true,
+    onRuntimeInitialized: function () {
+      globalThis.ready = true;
+    }
+  };
+</script>
+<script src="/game/supertuxkart.js?v=52"></script>
+    <script src="script.js?v=56" type="module" defer></script>
 
     <style>
       :root {
@@ -305,18 +303,18 @@
           <img src="/solrally_64.png">
           <h1>SOL <span>RALLY</span></h1>
         </div>
-        <div id="net_pill">ARKIV &#215; TIRAMISU</div>
+        <div id="net_pill">NEON &#215; DB</div>
       </div>
       <div id="hero">
         <div id="hero_copy">
           <h2>SOL <span>RALLY</span></h2>
-          <p id="tagline">An open source kart racing game with tamper-resistant <strong>race records</strong> and a <strong>censorship-resistant leaderboard</strong> stored on <strong>Arkiv</strong>.</p>
+          <p id="tagline">An open source kart racing game with tamper-resistant <strong>race records</strong> and a <strong>censorship-resistant leaderboard</strong> stored on <strong>Neon</strong>.</p>
           <div id="stripe"></div>
           <div id="features">
             <div class="feat"><div class="ic">&#127937;</div><div><b>4 Karts</b><small>Pick your machine before you race.</small></div></div>
             <div class="feat"><div class="ic">&#128506;</div><div><b>5 Tracks</b><small>Sol Dunes, Orca Lagoon, Marinade Trench, Pyth Peak, Tensor Town.</small></div></div>
             <div class="feat"><div class="ic">&#127918;</div><div><b>3 Modes</b><small>Race, Sprint and a head-to-head duel.</small></div></div>
-            <div class="feat"><div class="ic">&#127942;</div><div><b>Onchain Leaderboard</b><small>Every result written to Arkiv, readable by anyone.</small></div></div>
+            <div class="feat"><div class="ic">&#127942;</div><div><b>Onchain Leaderboard</b><small>Every result written to Neon, readable by anyone.</small></div></div>
           </div>
           <div id="karts_row">
             <div class="kart"><img src="/images/karts/validator.png"><small>Racer</small></div>
