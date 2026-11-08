@@ -31,8 +31,7 @@ bool AccountStore::available()
 {
 #ifdef __EMSCRIPTEN__
     return (bool)EM_ASM_INT({
-        return (globalThis.solrallyArkiv && globalThis.crypto &&
-                globalThis.crypto.subtle) ? 1 : 0;
+        return (globalThis.solrallyArkiv) ? 1 : 0;
     });
 #else
     return false;
@@ -40,45 +39,67 @@ bool AccountStore::available()
 }   // available
 
 // ---------------------------------------------------------------------------
-void AccountStore::registerAccount(const std::string &nickname)
+void AccountStore::registerAccount(const std::string &nickname,
+                                  const std::string &password)
 {
 #ifdef __EMSCRIPTEN__
     EM_ASM({
         const api = globalThis.solrallyArkiv;
         const settle = function (r) {
-            globalThis.__acctResult = r.ok ? 0 : (
-                r.reason === 'name_taken' ? 4 :
-                r.reason === 'bad_name' ? 5 :
-                r.reason === 'wallet_registered' ? 9 :
-                r.reason === 'no_wallet' ? 7 :
-                r.reason === 'no_crypto' ? 8 : 8);
+            if (r === true || (r && typeof r === 'string')) {
+                globalThis.__acctResult = 0;
+                globalThis.__acctReady = 1;
+                return;
+            }
+            if (r && r.ok) {
+                globalThis.__acctResult = 0;
+                globalThis.__acctReady = 1;
+                return;
+            }
+            globalThis.__acctResult = (
+                (r && r.reason === 'name_taken') ? 4 :
+                (r && r.reason === 'bad_name') ? 5 :
+                (r && r.reason === 'wallet_registered') ? 9 :
+                (r && r.reason === 'no_wallet') ? 7 : 8);
             globalThis.__acctReady = 1;
         };
         if (!api) { globalThis.__acctResult = 8; globalThis.__acctReady = 1; return; }
-        api.registerAccount(api.readCString($0))
+        api.registerAccount(api.readCString($0), '', api.readCString($1))
             .then(settle)
             .catch(function (e) { globalThis.__acctResult = 8; globalThis.__acctReady = 1; });
-    }, (int)nickname.c_str());
+    }, (int)nickname.c_str(), (int)password.c_str());
 #endif
 }   // registerAccount
 
 // ---------------------------------------------------------------------------
-void AccountStore::login()
+void AccountStore::login(const std::string &nickname,
+                      const std::string &password)
 {
 #ifdef __EMSCRIPTEN__
     EM_ASM({
         const api = globalThis.solrallyArkiv;
         const settle = function (r) {
-            globalThis.__acctResult = r.ok ? 0 : (
-                r.reason === 'no_user' ? 2 :
-                r.reason === 'no_wallet' ? 7 : 8);
+            if (r === true || (r && typeof r === 'string')) {
+                globalThis.__acctResult = 0;
+                globalThis.__acctReady = 1;
+                return;
+            }
+            if (r && r.ok) {
+                globalThis.__acctResult = 0;
+                globalThis.__acctReady = 1;
+                return;
+            }
+            globalThis.__acctResult = (
+                (r && r.reason === 'no_user') ? 2 :
+                (r && r.reason === 'bad_password') ? 3 :
+                (r && r.reason === 'no_wallet') ? 7 : 8);
             globalThis.__acctReady = 1;
         };
         if (!api) { globalThis.__acctResult = 8; globalThis.__acctReady = 1; return; }
-        api.loginAccount()
+        api.loginAccount(api.readCString($0), api.readCString($1))
             .then(settle)
             .catch(function (e) { globalThis.__acctResult = 8; globalThis.__acctReady = 1; });
-    });
+    }, (int)nickname.c_str(), (int)password.c_str());
 #endif
 }   // login
 
@@ -114,7 +135,7 @@ std::string AccountStore::describe(Result r)
         case RESULT_BAD_NAME:            return "Nickname must be at least 2 characters.";
         case RESULT_WALLET_REGISTERED:   return "This wallet already has an account. Log in instead.";
         case RESULT_NO_WALLET:           return "Connect a wallet first.";
-        case RESULT_UNSUPPORTED:         return "Arkiv unavailable. Check your connection.";
+        case RESULT_UNSUPPORTED:         return "Neon DB unavailable. Check your connection.";
     }
     return "";
 }   // describe
