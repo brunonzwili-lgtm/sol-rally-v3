@@ -23,7 +23,7 @@
 
 #include <string>
 
-/** \brief Player accounts, stored as Arkiv entities.
+/** \brief Player accounts, stored as Neon entities.
  *
  *  The nickname is the identity: you log in with nickname + password. There
  *  is no separate user name, so whatever the player types is what appears on
@@ -31,9 +31,9 @@
  *
  *  Register writes an entity and therefore needs a connected wallet -- that
  *  signature is what stops someone claiming a nickname they do not own. Login
- *  only reads, and reads on Arkiv are free, so it needs no wallet.
+ *  only reads, and reads on Neon are free, so it needs no wallet.
  *
- *  \warning Arkiv reads are public, so the salted password hash in the stored
+ *  \warning Neon reads are public, so the salted password hash in the stored
  *  payload can be read and brute-forced by anyone. That makes this demo-grade
  *  auth: it stops casual impersonation, not a determined attacker. Fixing it
  *  properly means verifying the hash server-side, or dropping the password in
@@ -56,19 +56,21 @@ public:
         RESULT_BAD_NAME,            /**< nickname shorter than 3 characters */
         RESULT_NO_WALLET,           /**< register needs a connected wallet */
         RESULT_WALLET_REGISTERED,   /**< this wallet already has an account */
-        RESULT_UNSUPPORTED          /**< Arkiv module or Web Crypto missing */
+        RESULT_UNSUPPORTED          /**< Neon module or Web Crypto missing */
     };
 
     /** True if accounts can be used at all in this build. */
     static bool available();
 
     /** Create an account for \a nickname. Requires a connected wallet,
-     *  since Arkiv writes are signed. */
-    static void registerAccount(const std::string &nickname);
+     *  since Neon writes are signed. */
+    static void registerAccount(const std::string &nickname,
+                                const std::string &password = "");
 
     /** Verify credentials and, on success, establish the session. No wallet
      *  needed. */
-    static void login();
+    static void login(const std::string &nickname = "",
+                      const std::string &password = "");
 
     /** True once a request has settled, in which case \a out receives the
      *  outcome. Consumes the result. */
