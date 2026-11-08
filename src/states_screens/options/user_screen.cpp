@@ -19,7 +19,7 @@
 #include "states_screens/options/options_common.hpp"
 
 #include "utils/account_store.hpp"
-#include "utils/arkiv_bridge.hpp"
+#include "utils/night_bridge.hpp"
 #include "utils/string_utils.hpp"
 
 #include "addons/news_manager.hpp"
@@ -46,6 +46,12 @@ BaseUserScreen::BaseUserScreen(const std::string &name) : Screen(name.c_str())
     m_online_cb           = NULL;
     m_new_registered_data = false;
     m_auto_login          = false;
+    m_mode                = MODE_LOGIN;
+    m_info_widget         = NULL;
+    m_wallet_label        = NULL;
+    m_pending_action      = PA_NONE;
+    m_pending_elapsed     = 0.0f;
+    m_is_first_screen     = false;
 }   // BaseUserScreen
 
 // ----------------------------------------------------------------------------
@@ -63,6 +69,11 @@ void BaseUserScreen::loadedFromFile()
     assert(m_options_widget);
     m_info_widget = getWidget<LabelWidget>("message");
     assert(m_info_widget);
+
+    m_password_tb = getWidget<TextBoxWidget >("password");
+    assert(m_password_tb);
+    m_repeat_password_tb = getWidget<TextBoxWidget >("repeat_password");
+    assert(m_repeat_password_tb);
 
     m_wallet_label = getWidget<LabelWidget>("wallet_info");
 
@@ -104,13 +115,19 @@ void BaseUserScreen::beforeAddingWidget()
 void BaseUserScreen::init()
 {
     // The behaviour of the screen is slightly different at startup, i.e.
-    // when it is the first screen: cancel will exit the game. There is no
-    // floating back button on this layout any more -- Cancel/OK in the
-    // buttonbar covers it -- so nothing to hide here.
-    bool is_first_screen = StateManager::get()->getMenuStackSize()==1;
-    getWidget<IconButtonWidget>("cancel")->setLabel(is_first_screen
-                                                    ? _("Exit game")
+    // when it is the first screen: cancel means "play as guest" there, since
+    // a player who does not want a wallet still has to get to the menu.
+    m_is_first_screen = StateManager::get()->getMenuStackSize()==1;
+    getWidget<IconButtonWidget>("cancel")->setLabel(m_is_first_screen
+                                                    ? _("Play as Guest")
                                                     : _("Cancel")      );
+
+    // Start the (multi-megabyte) Neon module import right away. Doing it
+    // here rather than lazily on the first click is what stops "Neon
+    // unavailable" from being the first thing a fast player sees.
+    NightBridge::ensureModule();
+    m_pending_action  = PA_NONE;
+    m_pending_elapsed = 0.0f;
 
     m_sign_out_name = "";
     m_sign_in_name  = "";
@@ -287,6 +304,11 @@ void BaseUserScreen::makeEntryFieldsVisible()
     getWidget<LabelWidget>("label_username")->setVisible(true);
     m_username_tb->setVisible(true);
 
+    // Password field is always available; repeat only in register mode.
+    if (getWidget<LabelWidget>("label_password") != NULL)
+        getWidget<LabelWidget>("label_password")->setVisible(true);
+    m_password_tb->setVisible(true);
+
     if (m_online_cb != NULL)
         m_online_cb->setVisible(false);
 
@@ -310,9 +332,10 @@ void BaseUserScreen::setMode(AccountMode mode)
 void BaseUserScreen::refreshModeWidgets()
 {
     const bool registering = (m_mode == MODE_REGISTER);
-
-    // No password confirm field any more; the mode hint covers the
-    // register-vs-login distinction.
+    if (m_repeat_password_tb != NULL)
+        m_repeat_password_tb->setVisible(registering);
+    if (getWidget<LabelWidget>("label_repeat_password") != NULL)
+        getWidget<LabelWidget>("label_repeat_password")->setVisible(registering);
 
     // Mark the active tab with a bullet rather than disabling the other one,
     // so both stay clickable.
@@ -330,8 +353,7 @@ void BaseUserScreen::refreshModeWidgets()
         {
             hint->setText(_("Not signed in: you are playing as a guest. "
                             "Connect a wallet to save your name and submit laps."), false);
-        }
-        else
+        }        else
         {
             hint->setText(registering
                 ? _("Register signs your account to a wallet, so connect one first.")
@@ -349,42 +371,82 @@ void BaseUserScreen::fillFieldsFromSession()
 // ----------------------------------------------------------------------------
 void BaseUserScreen::doRegister()
 {
-    if (!AccountStore::available())
+    const std::string nick = StringUtils::wideToUtf8(m_username_tb->getText());
+    const std::string pass = StringUtils::wideToUtf8(m_password_tb->getText());
+    const std::string repeat = StringUtils::wideToUtf8(m_repeat_password_tb->getText());
+
+    if (nick.size() < 2)
     {
         m_info_widget->setText(StringUtils::toWString(
-            AccountStore::describe(AccountStore::RESULT_UNSUPPORTED)), true);
+            AccountStore::describe(AccountStore::RESULT_BAD_NAME)), true);
         m_info_widget->setErrorColor();
         return;
     }
 
-    const std::string nick = StringUtils::wideToUtf8(m_username_tb->getText());
-
-    if (nick.empty())
+    if (pass.size() < 4)
     {
-        m_info_widget->setText(_("Enter a nickname first."), true);
+        m_info_widget->setText(_("Password must be at least 4 characters."), true);
         m_info_widget->setErrorColor();
+        return;
+    }
+
+    if (pass != repeat)
+    {
+        m_info_widget->setText(_("Passwords do not match."), true);
+        m_info_widget->setErrorColor();
+        return;
+    }
+
+    if (!AccountStore::available())
+    {
+        // The module import is still in flight (or failed). Hold the request
+        // and replay it from onUpdate instead of rejecting the click.
+        NightBridge::ensureModule();
+        const std::string err = NightBridge::moduleError();
+        if (!err.empty())
+        {
+            m_info_widget->setText(_("Neon module failed to load."), true);
+            m_info_widget->setErrorColor();
+            return;
+        }
+        m_pending_action  = PA_REGISTER;
+        m_pending_elapsed = 0.0f;
+        m_info_widget->setText(_("Loading Neon module..."), false);
         return;
     }
 
     setMode(MODE_REGISTER);
-    m_info_widget->setText(_("Creating account..."), false);
-    AccountStore::registerAccount(nick);
+    m_info_widget->setText(_("Registering..."), false);
+    AccountStore::registerAccount(nick, pass);
 }   // doRegister
 
 // ----------------------------------------------------------------------------
 void BaseUserScreen::doLogin()
 {
+    const std::string nick = StringUtils::wideToUtf8(m_username_tb->getText());
+    const std::string pass = StringUtils::wideToUtf8(m_password_tb->getText());
+
     if (!AccountStore::available())
     {
-        m_info_widget->setText(StringUtils::toWString(
-            AccountStore::describe(AccountStore::RESULT_UNSUPPORTED)), true);
-        m_info_widget->setErrorColor();
+        // Same deferral as register: the wallet login needs the module, and
+        // the import can still be a couple of seconds from done.
+        NightBridge::ensureModule();
+        const std::string err = NightBridge::moduleError();
+        if (!err.empty())
+        {
+            m_info_widget->setText(_("Neon module failed to load."), true);
+            m_info_widget->setErrorColor();
+            return;
+        }
+        m_pending_action  = PA_LOGIN;
+        m_pending_elapsed = 0.0f;
+        m_info_widget->setText(_("Loading Neon module..."), false);
         return;
     }
 
     setMode(MODE_LOGIN);
-    m_info_widget->setText(_("Signing in with your wallet..."), false);
-    AccountStore::login();
+    m_info_widget->setText(_("Signing in..."), false);
+    AccountStore::login(nick, pass);
 }   // doLogin
 
 // ----------------------------------------------------------------------------
@@ -412,12 +474,96 @@ void BaseUserScreen::pollAccountResult()
 }   // pollAccountResult
 
 // ----------------------------------------------------------------------------
+void BaseUserScreen::startWalletConnect()
+{
+    if (m_wallet_label != NULL)
+        m_wallet_label->setText(_("Waiting for wallet..."), false);
+    NightBridge::connectWallet();
+}   // startWalletConnect
+
+// ----------------------------------------------------------------------------
+void BaseUserScreen::continueAsGuest()
+{
+    // Make sure there is something to play as. The screen seeds a profile on
+    // init(), but a first run that landed here through a different path could
+    // still have none.
+    PlayerProfile *player = getSelectedPlayer();
+    if (player == NULL && PlayerManager::getCurrentPlayer() != NULL)
+        player = PlayerManager::getCurrentPlayer();
+    if (player == NULL && PlayerManager::get()->getNumPlayers() > 0)
+        player = PlayerManager::get()->getPlayer(0);
+    if (player == NULL)
+    {
+        player = PlayerManager::get()->addNewPlayer(
+            StringUtils::toWString(AccountStore::currentNickname()));
+    }
+
+    if (player != NULL)
+    {
+        // Whatever the player typed is their name, wallet or not.
+        std::string typed = StringUtils::wideToUtf8(m_username_tb->getText());
+        if (!typed.empty() && player->getName() != StringUtils::toWString(typed))
+            player->setName(StringUtils::toWString(typed));
+        PlayerManager::get()->setCurrentPlayer(player);
+        PlayerManager::get()->save();
+    }
+
+    closeScreen();
+}   // continueAsGuest
+
+// ----------------------------------------------------------------------------
+bool BaseUserScreen::updatePendingAction(float dt)
+{
+    if (m_pending_action == PA_NONE)
+        return false;
+
+    m_pending_elapsed += dt;
+
+    const std::string err = NightBridge::moduleError();
+    if (!err.empty())
+    {
+        m_pending_action = PA_NONE;
+        m_info_widget->setText(_("Neon module failed to load. You can "
+                                 "still play as a guest."), true);
+        m_info_widget->setErrorColor();
+        return false;
+    }
+
+    if (!NightBridge::moduleReady())
+    {
+        // 30s covers a cold 11 MB wasm compile on a slow link. Past that the
+        // import is more likely broken than slow, so stop pretending.
+        if (m_pending_elapsed > 30.0f)
+        {
+            m_pending_action = PA_NONE;
+            m_info_widget->setText(_("Neon is taking too long to load. "
+                                     "You can still play as a guest."), true);
+            m_info_widget->setErrorColor();
+            return false;
+        }
+        m_info_widget->setText(_("Loading Neon module..."), false);
+        return true;
+    }
+
+    // Ready: replay the click that was parked.
+    PendingAction action = m_pending_action;
+    m_pending_action = PA_NONE;
+    if (action == PA_CONNECT)
+        startWalletConnect();
+    else if (action == PA_REGISTER)
+        doRegister();
+    else if (action == PA_LOGIN)
+        doLogin();
+    return true;
+}   // updatePendingAction
+
+// ----------------------------------------------------------------------------
 void BaseUserScreen::refreshWalletLabel()
 {
     if (m_wallet_label == NULL)
         return;
 
-    const std::string addr = ArkivBridge::connectedAccount();
+    const std::string addr = NightBridge::connectedAccount();
 
     if (addr.empty())
     {
@@ -462,11 +608,11 @@ void BaseUserScreen::applySignedInIdentity()
         PlayerManager::get()->save();
     }
 
-    // Tell the Arkiv layer which nickname to stamp on future race records.
+    // Tell the Neon layer which nickname to stamp on future race records.
     // No write here: the nickname already lives in the `account` entity from
     // register/login, and submitRaceResult copies it onto each record. Writing
     // a separate entity on every sign-in would just cost gas to duplicate it.
-    ArkivBridge::setNickname(nick);
+    NightBridge::setNickname(nick);
 }   // applySignedInIdentity
 
 // ----------------------------------------------------------------------------
@@ -522,7 +668,7 @@ void BaseUserScreen::eventCallback(Widget* widget,
                     PlayerManager::get()->setCurrentPlayer(player);
                     PlayerManager::get()->save();
                 }
-                ArkivBridge::setNickname(typed);
+                NightBridge::setNickname(typed);
             }
 
             login();
@@ -538,8 +684,10 @@ void BaseUserScreen::eventCallback(Widget* widget,
         }
         else if (button == "cancel")
         {
-            // EscapePressed will pop this screen.
-            StateManager::get()->escapePressed();
+            if (m_is_first_screen)
+                continueAsGuest();
+            else
+                StateManager::get()->escapePressed();
         }
         else if (button == "rename")
         {
@@ -589,16 +737,34 @@ void BaseUserScreen::eventCallback(Widget* widget,
     }
     else if (name == "connect_wallet")
     {
-        if (ArkivBridge::moduleReady())
+        if (AccountStore::available())
         {
-            if (m_wallet_label != NULL)
-                m_wallet_label->setText(_("Waiting for wallet..."), false);
-            ArkivBridge::connectWallet();
+            startWalletConnect();
         }
-        else if (m_wallet_label != NULL)
+        else
         {
-            m_wallet_label->setText(_("Arkiv module failed to load."), false);
+            // Not an error the first time: the module just has not finished
+            // loading yet. Park the request and re-run it when it has.
+            NightBridge::ensureModule();
+            const std::string err = NightBridge::moduleError();
+            if (!err.empty())
+            {
+                if (m_wallet_label != NULL)
+                    m_wallet_label->setText(_("Neon module failed to load."),
+                                            false);
+            }
+            else
+            {
+                m_pending_action  = PA_CONNECT;
+                m_pending_elapsed = 0.0f;
+                if (m_wallet_label != NULL)
+                    m_wallet_label->setText(_("Loading Neon module..."), false);
+            }
         }
+    }
+    else if (name == "play_guest")
+    {
+        continueAsGuest();
     }
 
     return;
@@ -713,6 +879,11 @@ void BaseUserScreen::login()
  */
 void BaseUserScreen::onUpdate(float dt)
 {
+    // A click parked behind the module import takes over the message line
+    // until it has been replayed.
+    if (updatePendingAction(dt))
+        return;
+
     // Register/login settle asynchronously (password hashing goes through
     // Web Crypto), so drain the outcome here rather than blocking.
     pollAccountResult();
@@ -721,7 +892,7 @@ void BaseUserScreen::onUpdate(float dt)
     // reserved for connection state only. Keeping them separate stops a
     // one-off "Waiting for wallet..." from replacing the address.
     std::string status;
-    if (ArkivBridge::pollStatus(status) && !status.empty() &&
+    if (NightBridge::pollStatus(status) && !status.empty() &&
         status != "Waiting for wallet...")
     {
         m_info_widget->setText(StringUtils::toWString(status), false);
