@@ -7,7 +7,7 @@ let idbfs_mount = null;
 // Bump whenever the packed assets change: the browser caches the unpacked
 // tarball in IndexedDB under this version, so without a bump a stale copy
 // keeps being reused and asset edits never appear.
-let data_version = 50;
+let data_version = 56;
 
 let start_button = document.getElementById("start_button");
 let status_text = document.getElementById("status_text");
@@ -346,7 +346,8 @@ async function start_game() {
     const canvas = document.getElementById("canvas");
     console.log("Canvas CSS size:", canvas.clientWidth, "x", canvas.clientHeight);
     console.log("Canvas drawing buffer:", canvas.width, "x", canvas.height);
-    run();
+    callMain();
+    postRun();
   } catch (e) {
     console.error("run() failed:", e);
     show_fatal(`Game launch failed: ${e.message || e}`);
