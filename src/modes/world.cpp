@@ -74,7 +74,7 @@
 #include "states_screens/race_gui.hpp"
 #include "states_screens/race_result_gui.hpp"
 #include "states_screens/state_manager.hpp"
-#include "utils/arkiv_bridge.hpp"
+#include "utils/night_bridge.hpp"
 #include "tracks/check_manager.hpp"
 #include "tracks/track.hpp"
 #include "tracks/track_manager.hpp"
@@ -1331,7 +1331,7 @@ void World::updateHighscores(int* best_highscore_rank)
         assert(index[pos] < m_karts.size());
         Kart *k = (Kart*)m_karts[index[pos]].get();
 
-        // Hand the finished race to the Arkiv bridge so the leaderboard
+        // Hand the finished race to the Neon bridge so the leaderboard
         // screen can offer to record it. This is the only place that already
         // guarantees "a local player kart that actually finished", so it is
         // the right filter -- re-checking eligibility elsewhere would drift.
@@ -1342,7 +1342,7 @@ void World::updateHighscores(int* best_highscore_rank)
         const std::string &track_id = RaceManager::get()->getTrackName();
         Track *track = track_manager->getTrack(track_id);
 
-        ArkivBridge::publishRaceResult(
+        NightBridge::publishRaceResult(
             track ? StringUtils::wideToUtf8(track->getName()) : track_id,
             track_id,
             k->getIdent(),
@@ -1352,10 +1352,10 @@ void World::updateHighscores(int* best_highscore_rank)
         // Auto-submit if a wallet is connected, so the player does not have
         // to visit the leaderboard screen by hand. The result is still in
         // the bridge's memory, so submitRaceResult() can read it.
-        if (!ArkivBridge::connectedAccount().empty())
+        if (!NightBridge::connectedAccount().empty())
         {
-            ArkivBridge::submitRaceResult();
-            ArkivBridge::clearRaceResult();
+            NightBridge::submitRaceResult();
+            NightBridge::clearRaceResult();
         }
 
         Highscores* highscores = getHighscores();
