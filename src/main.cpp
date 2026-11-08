@@ -280,7 +280,7 @@ extern "C" {
 #include "states_screens/state_manager.hpp"
 #include "states_screens/options/user_screen.hpp"
 #include "utils/account_store.hpp"
-#include "utils/arkiv_bridge.hpp"
+#include "utils/night_bridge.hpp"
 #include "states_screens/dialogs/init_android_dialog.hpp"
 #include "states_screens/dialogs/message_dialog.hpp"
 #include "tips/tips_manager.hpp"
@@ -2547,6 +2547,11 @@ int main(int argc, char *argv[])
                 PlayerManager::get()->enforceCurrentPlayer();
             }
 
+            // Kick off the Neon module import now, well before any screen
+            // needs it, so a click on Login/Register/Connect Wallet does not
+            // arrive while 11 MB of wasm is still compiling.
+            NightBridge::ensureModule();
+
             // Apply the signed-in nickname to the current profile at startup,
             // so a saved session survives a browser refresh without having to
             // open the User screen first.
@@ -2564,7 +2569,7 @@ int main(int argc, char *argv[])
                     PlayerManager::get()->save();
                 }
                 if (!nick.empty())
-                    ArkivBridge::setNickname(nick);
+                    NightBridge::setNickname(nick);
             }
 
             // If there is a current player, it was saved in the config file,
@@ -2578,15 +2583,10 @@ int main(int argc, char *argv[])
             }
             else
             {
+                // The account screen is not a gate any more: Cancel now means
+                // "play as guest", so first-time players are no longer forced
+                // through the Register screen just to reach the menu.
                 UserScreen::getInstance()->push();
-                // If there is no player, push the RegisterScreen on top of
-                // the login screen. This way on first start players are
-                // forced to create a player.
-                if (PlayerManager::get()->getNumPlayers() == 0)
-                {
-                    RegisterScreen::getInstance()->push();
-                    RegisterScreen::getInstance()->setParent(UserScreen::getInstance());
-                }
             }
 #ifdef ENABLE_WIIUSE
             // Show a dialog to allow connection of wiimotes. */
