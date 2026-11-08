@@ -18,14 +18,14 @@
 //  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307, USA.
 //
 
-#ifndef HEADER_ARKIV_BRIDGE_HPP
-#define HEADER_ARKIV_BRIDGE_HPP
+#ifndef HEADER_NIGHT_BRIDGE_HPP
+#define HEADER_NIGHT_BRIDGE_HPP
 
 #include <string>
 
-/** \brief The only place that talks to arkiv/browser.js.
+/** \brief The only place that talks to midnight/browser.js.
  *
- *  Everything the game knows about Arkiv -- the ES module import, the
+ *  Everything the game knows about Neon -- the ES module import, the
  *  wallet, the leaderboard query, the nickname -- lives behind this class so
  *  the rest of the codebase never has to remember two rules:
  *
@@ -34,21 +34,25 @@
  *    line you drain with pollStatus().
  *  - **A string crossing the boundary is an address, not a string.** EM_ASM
  *    substitutes $0 as an integer pointer. It has to be decoded on the JS
- *    side with solrallyArkiv.readCString(). Getting this wrong silently
+ *    side with solrallyNeon.readCString(). Getting this wrong silently
  *    submits a raw pointer where a track name should be.
  *
  *  On a native build every method is a no-op returning false, so call sites
  *  need no #ifdef of their own.
  */
-class ArkivBridge
+class NightBridge
 {
 public:
     /** Start the dynamic import of the ES module if nothing has tried yet.
      *  Cheap and idempotent; safe to call every frame. */
     static void ensureModule();
 
-    /** True once the module has registered globalThis.solrallyArkiv. */
+    /** True once the module has registered globalThis.solrallyNeon. */
     static bool moduleReady();
+
+    /** The failure reported by the module import, or "" if it has not failed.
+     *  Lets a screen distinguish "still loading" from "will never arrive". */
+    static std::string moduleError();
 
     /** Ask the injected wallet for an account. Result arrives asynchronously
      *  as a status line from pollStatus(). */
@@ -81,7 +85,7 @@ public:
     /** Drop the published race without submitting it. */
     static void clearRaceResult();
 
-    /** Write the published race to Arkiv. Needs a connected wallet; failure
+    /** Write the published race to Neon. Needs a connected wallet; failure
      *  is reported as a status line. */
     static void submitRaceResult();
 
@@ -91,6 +95,6 @@ public:
     /** Set the nickname JS writes onto records. Empty clears it. */
     static void setNickname(const std::string &nickname);
 
-};   // ArkivBridge
+};   // NightBridge
 
 #endif
