@@ -1,18 +1,18 @@
-// Leaderboard screen backed by Arkiv entities.
+// Leaderboard screen backed by Neon.
 //
 // The game cannot do network I/O, so all of it happens in JS (see
-// wasm/web/arkiv.js, bundled from arkiv/browser.js). This screen only
+// wasm/web/midnight.js, bundled from midnight/browser.js). This screen only
 // pulls a pre-formatted, newline-separated string across the boundary and
 // feeds the list widget. Reads need no wallet; writing a result does.
 
-#ifndef HEADER_ARKIV_LEADERBOARD_HPP
-#define HEADER_ARKIV_LEADERBOARD_HPP
+#ifndef HEADER_NIGHT_LEADERBOARD_HPP
+#define HEADER_NIGHT_LEADERBOARD_HPP
 
 #include "guiengine/screen.hpp"
 #include "guiengine/widgets/label_widget.hpp"
 #include "guiengine/widgets/list_widget.hpp"
 
-class ArkivLeaderboard : public GUIEngine::Screen
+class NightLeaderboard : public GUIEngine::Screen
 {
 private:
     GUIEngine::ListWidget *m_list;
@@ -31,7 +31,7 @@ private:
     void submitLap();
 
 public:
-    ArkivLeaderboard();
+    NightLeaderboard();
     virtual void loadedFromFile() OVERRIDE;
     virtual void beforeAddingWidget() OVERRIDE;
     virtual void init() OVERRIDE;
@@ -40,6 +40,6 @@ public:
                                const std::string& name,
                                const int playerID) OVERRIDE;
     virtual std::string makeStatusMessage() const { return "Leaderboard"; }
-};   // ArkivLeaderboard
+};   // NightLeaderboard
 
 #endif

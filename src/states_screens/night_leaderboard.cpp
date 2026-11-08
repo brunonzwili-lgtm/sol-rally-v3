@@ -1,68 +1,75 @@
-// Leaderboard screen backed by Arkiv entities -- see the header for why
+// Leaderboard screen backed by Neon -- see the header for why
 // all network work lives in JS.
 
-#include "states_screens/arkiv_leaderboard.hpp"
+#include "states_screens/night_leaderboard.hpp"
 
 #include "guiengine/widgets/button_widget.hpp"
 #include "guiengine/widgets/label_widget.hpp"
 #include "guiengine/widgets/list_widget.hpp"
 #include "graphics/irr_driver.hpp"
 #include "states_screens/state_manager.hpp"
-#include "utils/arkiv_bridge.hpp"
+#include "utils/night_bridge.hpp"
 #include "utils/string_utils.hpp"
 #include "utils/translation.hpp"
 
 #include <sstream>
 
 // ---------------------------------------------------------------------------
-ArkivLeaderboard::ArkivLeaderboard() : Screen("arkiv_leaderboard.stkgui")
+NightLeaderboard::NightLeaderboard() : Screen("night_leaderboard.stkgui")
 {
     m_refresh_timer = 0.0f;
     m_module_ready  = false;
-}   // ArkivLeaderboard
+}   // NightLeaderboard
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::loadedFromFile()
+void NightLeaderboard::loadedFromFile()
 {
-    m_list = getWidget<GUIEngine::ListWidget>("arkiv_list");
+    m_list = getWidget<GUIEngine::ListWidget>("night_list");
     m_status = getWidget<GUIEngine::LabelWidget>("status");
 }   // loadedFromFile
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::beforeAddingWidget()
+void NightLeaderboard::beforeAddingWidget()
 {
     // Columns must be set up after the widget is added to the screen.
     if (m_list != NULL)
     {
         m_list->clearColumns();
-        m_list->addColumn(_("Race records on Arkiv"), 1);
+        m_list->addColumn(_("Race records on Neon"), 1);
     }
 }   // beforeAddingWidget
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::init()
+void NightLeaderboard::init()
 {
     if (m_status != NULL)
-        m_status->setText(_("Loading records from Arkiv..."), false);
+        m_status->setText(_("Loading records from Neon..."), false);
 }   // init
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::onUpdate(float dt)
+void NightLeaderboard::onUpdate(float dt)
 {
     m_refresh_timer += dt;
 
     if (!m_module_ready)
     {
-        ArkivBridge::ensureModule();
-        if (ArkivBridge::moduleReady())
+        NightBridge::ensureModule();
+        if (NightBridge::moduleReady())
             m_module_ready = true;
-        return;
+        else
+        {
+            // A failed import never becomes ready, so say so instead of
+            // sitting on "Loading records..." for the rest of the session.
+            if (!NightBridge::moduleError().empty() && m_status != NULL)
+                m_status->setText(_("Neon module failed to load."), false);
+            return;
+        }
     }
 
     // The wallet buttons report back asynchronously; copy out a status line
     // only once JS has actually produced one.
     std::string status;
-    if (ArkivBridge::pollStatus(status) && m_status != NULL)
+    if (NightBridge::pollStatus(status) && m_status != NULL)
         m_status->setText(StringUtils::toWString(status), false);
 
     // Poll slowly: each refresh is an RPC round trip.
@@ -74,7 +81,7 @@ void ArkivLeaderboard::onUpdate(float dt)
 }   // onUpdate
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::refreshList()
+void NightLeaderboard::refreshList()
 {
     if (m_list == NULL)
         return;
@@ -82,7 +89,7 @@ void ArkivLeaderboard::refreshList()
     // The query is still in flight most of the time we get here; pollLeaderboard
     // returns false and we simply try again on the next tick.
     std::string blob;
-    if (!ArkivBridge::pollLeaderboard(blob))
+    if (!NightBridge::pollLeaderboard(blob))
         return;
 
     m_list->clear();
@@ -92,7 +99,7 @@ void ArkivLeaderboard::refreshList()
         m_list->addItem("empty", { GUIEngine::ListWidget::ListCell
             (_("No records yet - submit a lap to add one."), -1, 1, false) });
         if (m_status != NULL)
-            m_status->setText(_("Connected to Arkiv. No records yet."), false);
+            m_status->setText(_("Connected to Neon. No records yet."), false);
         return;
     }
 
@@ -101,7 +108,7 @@ void ArkivLeaderboard::refreshList()
         m_list->addItem("err", { GUIEngine::ListWidget::ListCell
             (blob.c_str(), -1, 1, false) });
         if (m_status != NULL)
-            m_status->setText(_("Could not reach Arkiv."), false);
+            m_status->setText(_("Could not reach Neon."), false);
         return;
     }
 
@@ -117,22 +124,22 @@ void ArkivLeaderboard::refreshList()
     }
 
     if (m_status != NULL)
-        m_status->setText(_("Records read from Arkiv (anyone can query these)."), false);
+        m_status->setText(_("Records read from Neon (anyone can query these)."), false);
 }   // refreshList
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::connectWallet()
+void NightLeaderboard::connectWallet()
 {
     if (m_status != NULL)
         m_status->setText(_("Waiting for wallet..."), false);
 
-    ArkivBridge::connectWallet();
+    NightBridge::connectWallet();
 }   // connectWallet
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::submitLap()
+void NightLeaderboard::submitLap()
 {
-    if (!ArkivBridge::hasRaceResult())
+    if (!NightBridge::hasRaceResult())
     {
         if (m_status != NULL)
             m_status->setText(_("Finish a race first, then come back."), false);
@@ -142,7 +149,7 @@ void ArkivLeaderboard::submitLap()
     // Check up front rather than letting the write fail: the result is
     // dropped once submitted, so a "wallet not connected" rejection would
     // throw away the player's lap.
-    if (ArkivBridge::connectedAccount().empty())
+    if (NightBridge::connectedAccount().empty())
     {
         if (m_status != NULL)
             m_status->setText(_("Connect a wallet before submitting."), false);
@@ -150,14 +157,14 @@ void ArkivLeaderboard::submitLap()
     }
 
     if (m_status != NULL)
-        m_status->setText(_("Writing your lap to Arkiv..."), false);
+        m_status->setText(_("Writing your lap to Neon..."), false);
 
-    ArkivBridge::submitRaceResult();
-    ArkivBridge::clearRaceResult();
+    NightBridge::submitRaceResult();
+    NightBridge::clearRaceResult();
 }   // submitLap
 
 // ---------------------------------------------------------------------------
-void ArkivLeaderboard::eventCallback(GUIEngine::Widget* /*widget*/,
+void NightLeaderboard::eventCallback(GUIEngine::Widget* /*widget*/,
                                      const std::string& name,
                                      const int /*playerID*/)
 {
