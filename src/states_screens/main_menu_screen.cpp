@@ -18,7 +18,7 @@
 #define DEBUG_MENU_ITEM 0
 
 #include "states_screens/main_menu_screen.hpp"
-#include "states_screens/arkiv_leaderboard.hpp"
+#include "states_screens/night_leaderboard.hpp"
 
 #include "addons/news_manager.hpp"
 #include "challenges/story_mode_timer.hpp"
@@ -157,7 +157,7 @@ void MainMenuScreen::init()
             b->setLabelColor(menu_white);
         }
     }
-    const char* strip_buttons[] = {"options", "achievements", "arkiv_leaderboard", "about", "quit"};
+    const char* strip_buttons[] = {"options", "achievements", "night_leaderboard", "about", "quit"};
     for (const char* id : strip_buttons)
     {
         if (IconButtonWidget* b = getWidget<IconButtonWidget>(id))
@@ -610,9 +610,9 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
         StateManager::get()->popMenu();
         return;
     }
-    else if (selection == "arkiv_leaderboard")
+    else if (selection == "night_leaderboard")
     {
-        ArkivLeaderboard *lb = new ArkivLeaderboard();
+        NightLeaderboard *lb = new NightLeaderboard();
         lb->push();
     }
     else if (selection == "about")
