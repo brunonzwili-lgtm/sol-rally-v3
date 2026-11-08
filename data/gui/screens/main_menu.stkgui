@@ -41,7 +41,7 @@
                                 I18N="In the main screen"  text="Options" label_location="hover"/>
                                                                                 <icon-button id="achievements" width="64" height="64" icon="gui/icons/gp_copy.png"
                                 I18N="In the main screen" text="Achievements" label_location="hover"/>
-                                        <icon-button id="arkiv_leaderboard" width="64" height="64" icon="gui/icons/crown.png"
+                                        <icon-button id="night_leaderboard" width="64" height="64" icon="gui/icons/crown.png"
                                 I18N="In the main screen" text="Leaderboard" label_location="hover"/>
                     <icon-button id="about" width="64" height="64" icon="gui/icons/main_about.png"
                                 I18N="In the main screen" text="About" label_location="hover"/>
