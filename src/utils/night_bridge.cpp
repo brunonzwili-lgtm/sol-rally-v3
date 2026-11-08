@@ -18,7 +18,7 @@
 //  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307, USA.
 //
 
-#include "utils/arkiv_bridge.hpp"
+#include "utils/night_bridge.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -43,7 +43,7 @@ static float        s_race_lap_ms = 0.0f;
 static bool         s_race_valid  = false;
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::ensureModule()
+void NightBridge::ensureModule()
 {
 #ifdef __EMSCRIPTEN__
     // The bundle is a module, so it lands on globalThis asynchronously. The
@@ -51,19 +51,23 @@ void ArkivBridge::ensureModule()
     EM_ASM({
         if (!globalThis.solrallyArkiv && !globalThis.__solrallyArkivLoading) {
             globalThis.__solrallyArkivLoading = true;
-            import('/arkiv.js').then(function (m) {
-                globalThis.__solrallyArkivLoading = false;
-            }).catch(function (e) {
+            // Neon DB (db.js) is expected to be loaded by the page already;
+            // pull it in dynamically as a fallback so the bridge never blocks.
+            const s = document.createElement('script');
+            s.src = '/db.js';
+            s.onload = function () { globalThis.__solrallyArkivLoading = false; };
+            s.onerror = function (e) {
                 globalThis.__solrallyArkivLoading = false;
                 globalThis.__solrallyArkivError = String(e);
-            });
+            };
+            document.head.appendChild(s);
         }
     });
 #endif
 }   // ensureModule
 
 // ---------------------------------------------------------------------------
-bool ArkivBridge::moduleReady()
+bool NightBridge::moduleReady()
 {
 #ifdef __EMSCRIPTEN__
     return (bool)EM_ASM_INT({ return globalThis.solrallyArkiv ? 1 : 0; });
@@ -73,18 +77,47 @@ bool ArkivBridge::moduleReady()
 }   // moduleReady
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::connectWallet()
+std::string NightBridge::moduleError()
+{
+#ifdef __EMSCRIPTEN__
+    static char s_err_buf[512] = {0};
+    EM_ASM({
+        const buf = $0;
+        const msg = globalThis.__solrallyArkivError || '';
+        const enc = new TextEncoder();
+        for (let i = 0; i < 512; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(msg), buf);
+    }, (int)s_err_buf);
+    return std::string(s_err_buf);
+#else
+    return std::string();
+#endif
+}   // moduleError
+
+// ---------------------------------------------------------------------------
+void NightBridge::connectWallet()
 {
 #ifdef __EMSCRIPTEN__
     EM_ASM({
-        globalThis.__solrallyStatus = 'Waiting for wallet...';
-        globalThis.__solrallyStatusReady = 1;
-        globalThis.solrallyArkiv.connectWallet().then(function (addr) {
+        const api = globalThis.solrallyArkiv;
+        if (!api) {
+            // Callers are expected to wait for moduleReady(); if one does not,
+            // a status line beats an undefined-property trap.
+            globalThis.__solrallyStatus = globalThis.__solrallyArkivError
+                ? 'Neon DB module failed to load'
+                : 'Neon DB module still loading';
+            globalThis.__solrallyStatusReady = 1;
+            return;
+        }
+        api.connectWallet().then(function (r) {
+            const addr = (typeof r === 'string') ? r
+                       : (r && r.address) ? String(r.address) : '';
             globalThis.__solrallyWallet = addr;
-            globalThis.__solrallyStatus = 'Wallet connected: ' + addr;
+            globalThis.__solrallyStatus = addr ? 'Wallet connected: ' + addr
+                                               : 'Wallet connected';
             globalThis.__solrallyStatusReady = 1;
         }).catch(function (e) {
-            globalThis.__solrallyStatus = 'Wallet error: ' + String(e).slice(0, 90);
+            globalThis.__solrallyStatus = 'Wallet error: ' + String(e).slice(0, 120);
             globalThis.__solrallyStatusReady = 1;
         });
     });
@@ -92,7 +125,7 @@ void ArkivBridge::connectWallet()
 }   // connectWallet
 
 // ---------------------------------------------------------------------------
-bool ArkivBridge::pollStatus(std::string &out)
+bool NightBridge::pollStatus(std::string &out)
 {
 #ifdef __EMSCRIPTEN__
     if (!(bool)EM_ASM_INT({ return globalThis.__solrallyStatusReady ? 1 : 0; }))
@@ -117,7 +150,7 @@ bool ArkivBridge::pollStatus(std::string &out)
 }   // pollStatus
 
 // ---------------------------------------------------------------------------
-bool ArkivBridge::pollLeaderboard(std::string &out)
+bool NightBridge::pollLeaderboard(std::string &out)
 {
 #ifdef __EMSCRIPTEN__
     // Issue a query only when none is in flight. Without this guard every
@@ -133,7 +166,7 @@ bool ArkivBridge::pollLeaderboard(std::string &out)
             HEAPU8.set(enc.encode(txt), buf);
             globalThis.__solrallyLinesReady = 1;
         };
-        if (!globalThis.solrallyArkiv) { put('__ERROR__ Arkiv module not loaded'); return; }
+        if (!globalThis.solrallyArkiv) { put('__ERROR__ Neon module not loaded'); return; }
         globalThis.solrallyArkiv.leaderboardLines().then(put).catch(function (e) { put('__ERROR__ ' + String(e).slice(0, 120)); });
     }, (int)s_line_buf);
 
@@ -150,7 +183,7 @@ bool ArkivBridge::pollLeaderboard(std::string &out)
 }   // pollLeaderboard
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::publishRaceResult(const std::string &track,
+void NightBridge::publishRaceResult(const std::string &track,
                                     const std::string &track_id,
                                     const std::string &kart,
                                     const std::string &player,
@@ -165,25 +198,25 @@ void ArkivBridge::publishRaceResult(const std::string &track,
 }   // publishRaceResult
 
 // ---------------------------------------------------------------------------
-bool ArkivBridge::hasRaceResult()
+bool NightBridge::hasRaceResult()
 {
     return s_race_valid;
 }   // hasRaceResult
 
 // ---------------------------------------------------------------------------
-std::string ArkivBridge::raceTrack()
+std::string NightBridge::raceTrack()
 {
     return s_race_track;
 }   // raceTrack
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::clearRaceResult()
+void NightBridge::clearRaceResult()
 {
     s_race_valid = false;
 }   // clearRaceResult
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::submitRaceResult()
+void NightBridge::submitRaceResult()
 {
 #ifdef __EMSCRIPTEN__
     // NB: every comma below sits inside a call's parentheses. EM_ASM takes
@@ -193,7 +226,7 @@ void ArkivBridge::submitRaceResult()
     EM_ASM({
         const api = globalThis.solrallyArkiv;
         if (!api) {
-            globalThis.__solrallyStatus = 'Arkiv module not loaded';
+            globalThis.__solrallyStatus = 'Neon DB module not loaded';
             globalThis.__solrallyStatusReady = 1;
             return;
         }
@@ -206,7 +239,7 @@ void ArkivBridge::submitRaceResult()
             lapTimeMs: $3,
             finishedAt: new Date().toISOString()
         }).then(function (r) {
-            globalThis.__solrallyStatus = 'Recorded on Arkiv. Tx ' + String(r.txHash).slice(0, 18) + '...';
+            globalThis.__solrallyStatus = 'Recorded on Neon. Tx ' + String(r.txHash).slice(0, 18) + '...';
             globalThis.__solrallyStatusReady = 1;
         }).catch(function (e) {
             globalThis.__solrallyStatus = 'Submit failed: ' + String(e).slice(0, 90);
@@ -218,7 +251,7 @@ void ArkivBridge::submitRaceResult()
 }   // submitRaceResult
 
 // ---------------------------------------------------------------------------
-std::string ArkivBridge::connectedAccount()
+std::string NightBridge::connectedAccount()
 {
 #ifdef __EMSCRIPTEN__
     EM_ASM({
@@ -237,7 +270,7 @@ std::string ArkivBridge::connectedAccount()
 }   // connectedAccount
 
 // ---------------------------------------------------------------------------
-void ArkivBridge::setNickname(const std::string &nickname)
+void NightBridge::setNickname(const std::string &nickname)
 {
 #ifdef __EMSCRIPTEN__
     EM_ASM({
