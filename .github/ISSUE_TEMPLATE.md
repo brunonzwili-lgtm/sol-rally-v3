@@ -31,9 +31,9 @@ Gamepads/keyboards models if related to the issue:
 ## Additional information
 <!--
 Please provide stdout.log, it is located in:
-* %appdata%\supertuxkart\config-0.10 (Windows)
-* ~/Library/Application Support/supertuxkart/config-0.10 (mac)
-* $XDG_CONFIG_HOME/supertuxkart/config-0.10 or ~/.config/supertuxkart/config-0.10 (Linux and other unix based systems)
+* %appdata%\solrally\config-0.10 (Windows)
+* ~/Library/Application Support/solrally/config-0.10 (mac)
+* $XDG_CONFIG_HOME/solrally/config-0.10 or ~/.config/solrally/config-0.10 (Linux and other unix based systems)
 -->
 stdout.log:
 ```

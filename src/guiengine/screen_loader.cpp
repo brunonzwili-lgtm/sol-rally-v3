@@ -92,6 +92,14 @@ void Screen::parseScreenFileDiv(irr::io::IXMLReader* xml, PtrVector<Widget>& app
                     w->m_is_bounding_box_round = true;
                     append_to.push_back(w);
                 }
+                else if (wcscmp(L"orangebox", xml->getNodeName()) == 0)
+                {
+                    Widget* w = new Widget(WTYPE_DIV);
+                    w->m_show_bounding_box = true;
+                    w->m_is_bounding_box_round = true;
+                    w->m_orange_border = true;
+                    append_to.push_back(w);
+                }
                 else if (wcscmp(L"ribbon", xml->getNodeName()) == 0)
                 {
                     append_to.push_back(new RibbonWidget());
@@ -252,6 +260,8 @@ if(prop_name != NULL) widget.m_properties[prop_flag] = core::stringc(prop_name).
                 READ_PROPERTY(extend_label,   PROP_EXTEND_LABEL);
                 READ_PROPERTY(label_location, PROP_LABELS_LOCATION);
                 READ_PROPERTY(max_rows,       PROP_MAX_ROWS);
+                READ_PROPERTY(max_columns,    PROP_MAX_COLUMNS);
+                READ_PROPERTY(icon_outline,   PROP_ICON_OUTLINE);
                 READ_PROPERTY(wrap_around,    PROP_WRAP_AROUND);
                 READ_PROPERTY(color_slider,   PROP_COLOR_SLIDER);
                 READ_PROPERTY(padding,        PROP_DIV_PADDING);
@@ -295,6 +305,8 @@ if(prop_name != NULL) widget.m_properties[prop_flag] = core::stringc(prop_name).
                 if (wcscmp(L"placeholder", xml->getNodeName()) == 0)
                     return;
                 if (wcscmp(L"roundedbox", xml->getNodeName()) == 0)
+                    return;
+                if (wcscmp(L"orangebox", xml->getNodeName()) == 0)
                     return;
                 if (wcscmp(L"bottombar", xml->getNodeName()) == 0)
                     return;

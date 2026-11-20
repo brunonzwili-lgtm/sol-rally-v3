@@ -53,22 +53,22 @@ echo "---------------------------"
 echo "    Generating .pot file..."
 
 # XML Files
-xgettext  -d supertuxkart --keyword=_ --add-comments="I18N:" \
-                               -p ./data/po -o supertuxkart.pot \
+xgettext  -d solrally --keyword=_ --add-comments="I18N:" \
+                               -p ./data/po -o solrally.pot \
                                --no-location --from-code=UTF-8 ./data/po/gui_strings.h \
-                               --package-name=supertuxkart
+                               --package-name=solrally
 
 # C++ Files
-xgettext  -j  -d supertuxkart --keyword=_ --keyword=N_ --keyword=_LTR \
+xgettext  -j  -d solrally --keyword=_ --keyword=N_ --keyword=_LTR \
                                --keyword=_C:1c,2 --keyword=_P:1,2 \
                                --keyword=_CP:1c,2,3 --add-comments="I18N:" \
-                               -p ./data/po -o supertuxkart.pot $CPP_FILE_LIST \
-                               --package-name=supertuxkart
+                               -p ./data/po -o solrally.pot $CPP_FILE_LIST \
+                               --package-name=solrally
 
 # Angelscript files (xgettext doesn't support AS so pretend it's c++)
-xgettext  -j  -d supertuxkart --keyword="translate" --add-comments="I18N:" \
-                               -p ./data/po -o supertuxkart.pot $ANGELSCRIPT_FILE_LIST \
-                               --package-name=supertuxkart --language=c++
+xgettext  -j  -d solrally --keyword="translate" --add-comments="I18N:" \
+                               -p ./data/po -o solrally.pot $ANGELSCRIPT_FILE_LIST \
+                               --package-name=solrally --language=c++
 
 # Desktop file and AppData
 if [ "$1" = "--generate-google-play-msg" ]; then

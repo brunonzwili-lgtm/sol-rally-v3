@@ -351,12 +351,12 @@ void BaseUserScreen::refreshModeWidgets()
     {
         if (!AccountStore::isSignedIn())
         {
-            hint->setText(_("Not signed in: you are playing as a guest. "
-                            "Connect a wallet to save your name and submit laps."), false);
+            hint->setText(_("Not signed in. Sign up or sign in to save "
+                            "your name and submit laps."), false);
         }        else
         {
             hint->setText(registering
-                ? _("Register signs your account to a wallet, so connect one first.")
+                ? _("Sign up to create an account for your name and laps.")
                 : _("Signed in. Your nickname carries into races and the leaderboard."), false);
         }
     }
@@ -567,10 +567,11 @@ void BaseUserScreen::refreshWalletLabel()
 
     if (addr.empty())
     {
-        // Registration needs a wallet, so nudge in that mode only.
+        // No account linked yet. Point people to the actions that actually
+        // exist on this screen: signing up or signing in.
         m_wallet_label->setText(m_mode == MODE_REGISTER
-            ? _("No wallet connected.")
-            : _("No wallet connected - logging in does not need one."), false);
+            ? _("Not signed up yet - sign up below to save your name and laps.")
+            : _("Not signed in - sign in below to save your name and laps."), false);
         return;
     }
 

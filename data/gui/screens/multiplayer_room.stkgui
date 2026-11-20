@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<stkgui>
+    <div x="1%" y="0" width="98%" layout="horizontal-row" height="8%">
+        <icon-button id="back" height="100%" icon_align="left" icon="gui/icons/back.png"/>
+        <spacer proportion="1" height="1"/>
+    </div>
+
+    <div x="1%" y="9%" width="98%" height="90%" layout="vertical-row" >
+        <header width="90%" height="9%" align="center" text_align="center" text="Online Multiplayer"/>
+        <spacer width="100%" height="1%"/>
+
+        <label id="status" width="100%" height="fit" align="center" text_align="center"
+               text="Enter a name, then Create or Join a room."/>
+        <spacer width="100%" height="2%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="22%" height="100%" text_align="right" text="Racer name"/>
+            <spacer width="2%" height="1"/>
+            <textbox id="name" height="fit" proportion="1"/>
+        </div>
+        <spacer width="100%" height="1%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="22%" height="100%" text_align="right" text="Track"/>
+            <spacer width="2%" height="1"/>
+            <spinner id="track" width="30%" align="center" wrap_around="true"/>
+            <spacer width="3%" height="1"/>
+            <label width="10%" height="100%" text_align="right" text="Laps"/>
+            <spacer width="2%" height="1"/>
+            <spinner id="laps" width="12%" min_value="1" max_value="5" align="center"/>
+        </div>
+        <spacer width="100%" height="1%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="22%" height="100%" text_align="right" text="Texture pack"/>
+            <spacer width="2%" height="1"/>
+            <spinner id="quality" width="30%" align="center" wrap_around="true"/>
+            <spacer width="3%" height="1"/>
+            <label width="10%" height="100%" text_align="right" text="Seats"/>
+            <spacer width="2%" height="1"/>
+            <spinner id="max_players" width="12%" min_value="2" max_value="8" align="center"/>
+        </div>
+        <spacer width="100%" height="1%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="22%" height="100%" text_align="right" text="Room code"/>
+            <spacer width="2%" height="1"/>
+            <textbox id="code" height="fit" proportion="1"/>
+        </div>
+        <spacer width="100%" height="2%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <button id="create" width="fit" text="Create"/>
+            <spacer width="2%" height="1"/>
+            <button id="join" width="fit" text="Join"/>
+            <spacer width="2%" height="1"/>
+            <button id="ready" width="fit" text="Ready"/>
+            <spacer width="2%" height="1"/>
+            <button id="start" width="fit" text="Host: Start"/>
+            <spacer width="2%" height="1"/>
+            <button id="leave" width="fit" text="Leave"/>
+        </div>
+        <spacer width="100%" height="2%"/>
+
+        <box height="100%" proportion="1" width="100%" align="center" layout="vertical-row" padding="6">
+            <list id="roster" x="0" y="0" width="100%" height="100%" alternate_bg="true"/>
+        </box>
+        <spacer width="100%" height="1%"/>
+    </div>
+</stkgui>

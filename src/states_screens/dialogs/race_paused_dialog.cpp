@@ -232,8 +232,6 @@ void RacePausedDialog::loadedFromFile()
         choice_ribbon->deleteChild("newrace");
         choice_ribbon->deleteChild("restart");
         choice_ribbon->deleteChild("endrace");
-        choice_ribbon->deleteChild("options");
-        choice_ribbon->deleteChild("help");
     }
 }
 
@@ -360,18 +358,6 @@ GUIEngine::EventPropagation
             }
             return GUIEngine::EVENT_BLOCK;
         }
-        else if (selection == "help")
-        {
-            dismiss();
-            HelpScreen1::getInstance()->push();
-            return GUIEngine::EVENT_BLOCK;
-        }
-        else if (selection == "options")
-        {
-            dismiss();
-            OptionsScreenGeneral::getInstance()->push();
-            return GUIEngine::EVENT_BLOCK;
-        }
         else if (selection == "restart")
         {
             ModalDialog::dismiss();
@@ -440,12 +426,6 @@ void RacePausedDialog::beforeAddingWidgets()
         !(World::getWorld()->getPhase() == WorldStatus::MUSIC_PHASE ||
         World::getWorld()->getPhase() == WorldStatus::RACE_PHASE))
     {
-        index = choice_ribbon->findItemNamed("help");
-        if (index != -1)
-            choice_ribbon->setItemVisible(index, false);
-        index = choice_ribbon->findItemNamed("options");
-        if (index != -1)
-            choice_ribbon->setItemVisible(index, false);
         index = choice_ribbon->findItemNamed("newrace");
         if (index != -1)
             choice_ribbon->setItemVisible(index, false);

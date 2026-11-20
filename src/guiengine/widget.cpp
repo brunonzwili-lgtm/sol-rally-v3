@@ -74,6 +74,7 @@ Widget::Widget(WidgetType type, bool reserve_id)
     m_show_bounding_box     = false;
     m_supports_multiplayer  = false;
     m_is_bounding_box_round = false;
+    m_orange_border         = false;
     m_has_tooltip           = false;
     m_uncollapsed_height    = 0;
     m_is_collapsed          = false;

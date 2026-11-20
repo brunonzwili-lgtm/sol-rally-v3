@@ -45,4 +45,4 @@ mkdir -p "$WEB_DIR/game"
 cp ./bin/* "$WEB_DIR/game/"
 
 echo "applying patches"
-python3 "$BASE_DIR/patch_js.py" "$BASE_DIR/fragments" "$WEB_DIR/game/supertuxkart.js"
+python3 "$BASE_DIR/patch_js.py" "$BASE_DIR/fragments" "$WEB_DIR/game/solrally.js"

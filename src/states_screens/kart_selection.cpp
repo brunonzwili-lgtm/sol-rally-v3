@@ -969,12 +969,18 @@ void KartSelectionScreen::updateKartWidgetModel(int widget_id,
         w3->clearModels();
         core::matrix4 model_location;
         model_location.setScale(core::vector3df(15.0f, 15.0f, 15.0f));
-        file_manager->pushTextureSearchPath
-            (file_manager->getAsset(FileManager::MODEL,""), "models");
-        w3->addModel(irr_driver->getAnimatedMesh(
-            file_manager->getAsset(FileManager::MODEL, "chest.spm"))
-            ->getMesh(20), model_location);
-        file_manager->popTextureSearchPath();
+        video::SMaterial m;
+        m.TextureLayer[0].TextureWrapU = video::ETC_CLAMP_TO_EDGE;
+        m.TextureLayer[0].TextureWrapV = video::ETC_CLAMP_TO_EDGE;
+        m.setTexture(0, irr_driver->getTexture(
+            file_manager->getAsset(FileManager::GUI_ICON, "orange_racing_wheel.png")));
+        m.AmbientColor  = video::SColor(255, 255, 255, 255);
+        m.DiffuseColor  = video::SColor(255, 255, 255, 255);
+        m.EmissiveColor = video::SColor(255, 255, 255, 255);
+        scene::IMesh* mesh = irr_driver->createTexturedQuadMesh(&m, 1.0f, 1.0f);
+        w3->addModel(mesh, model_location);
+        mesh->drop();
+        w3->setRotateContinuously(60.0f);
         w3->update(0);
 
         if (m_multiplayer)

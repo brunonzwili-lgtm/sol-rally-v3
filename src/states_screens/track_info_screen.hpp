@@ -103,7 +103,12 @@ class TrackInfoScreen : public GUIEngine::Screen,
     
     int m_icon_unknown_kart;
 
+    bool m_module_ready;
+    float m_refresh_timer;
+    bool m_loaded;
+
     void updateHighScores();
+    void refreshList();
     void setSoccerWidgets(bool has_AI);
     void setSoccerTarget(bool time_limit);
     void soccerSpinnerUpdate(bool blue_spinner);
@@ -114,6 +119,7 @@ public:
 
     virtual void init() OVERRIDE;
     virtual void beforeAddingWidget() OVERRIDE;
+    virtual void onUpdate(float dt) OVERRIDE;
     virtual void loadedFromFile() OVERRIDE;
     virtual void tearDown() OVERRIDE;
     virtual void unloaded() OVERRIDE;

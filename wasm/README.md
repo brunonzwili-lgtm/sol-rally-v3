@@ -1,4 +1,4 @@
-# SuperTuxKart WASM Port
+# Sol Rally WASM Port
 
 Currently this port is still incomplete.
 

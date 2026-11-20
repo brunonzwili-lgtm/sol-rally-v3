@@ -1,0 +1,427 @@
+//
+//  SuperTuxKart - a fun racing game with go-kart
+//  Copyright (C) 2026 SuperTuxKart-Team
+//
+//  This program is free software; you can redistribute it and/or
+//  modify it under the terms of the GNU General Public License
+//  as published by the Free Software Foundation; either version 3
+//  of the License, or (at your option) any later version.
+//
+
+#include "utils/multiplayer_bridge.hpp"
+
+#include "config/player_manager.hpp"
+#include "input/device_manager.hpp"
+#include "input/input_device.hpp"
+#include "input/input_manager.hpp"
+#include "input/keyboard_device.hpp"
+#include "karts/abstract_kart.hpp"
+#include "karts/controller/ghost_controller.hpp"
+#include "karts/ghost_kart.hpp"
+#include "modes/linear_world.hpp"
+#include "modes/world.hpp"
+#include "network/remote_kart_info.hpp"
+#include "race/race_manager.hpp"
+#include "replay/replay_play.hpp"
+#include "states_screens/state_manager.hpp"
+
+#include <cmath>
+#include <map>
+#include <memory>
+#include <string>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
+// JS <-> C++ shared state layout. JavaScript fills globalThis.__stkMpBuf with
+// consecutive groups of MP_STRIDE floats:
+//   [server_id, px,py,pz, qx,qy,qz,qw, vx,vy,vz, lap]
+#define MP_MAX_KARTS 8
+#define MP_STRIDE    12
+#define MP_STALE_SECONDS 6.0f
+
+static std::map<int, std::shared_ptr<GhostKart> > s_ghosts;
+static std::map<int, int>  s_server_to_world;   // server id -> world kart id
+static std::map<int, float> s_last_seen;        // server id -> world time
+static float s_state_buf[MP_MAX_KARTS * MP_STRIDE];
+static char  s_track_buf[128];
+static char  s_ui_buf[16384];
+static int   s_ui_version = -1;
+static bool  s_active = false;
+static int   s_next_world_id = 1;
+static int   s_frame = 0;
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiCreate(const std::string& name, int max_players,
+                                 const std::string& track,
+                                 const std::string& quality, int laps)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiCreate)
+            api.uiCreate(api.readCString($0), $1, api.readCString($2),
+                         api.readCString($3), $4);
+    }, (int)name.c_str(), max_players, (int)track.c_str(),
+       (int)quality.c_str(), laps);
+#else
+    (void)name; (void)max_players; (void)track; (void)quality; (void)laps;
+#endif
+}   // uiCreate
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiJoin(const std::string& code, const std::string& name,
+                               const std::string& quality)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiJoin)
+            api.uiJoin(api.readCString($0), api.readCString($1), api.readCString($2));
+    }, (int)code.c_str(), (int)name.c_str(), (int)quality.c_str());
+#else
+    (void)code; (void)name; (void)quality;
+#endif
+}   // uiJoin
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiSetReady()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiSetReady) api.uiSetReady();
+    });
+#endif
+}   // uiSetReady
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiStartRace()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiStartRace) api.uiStartRace();
+    });
+#endif
+}   // uiStartRace
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiLeaveRoom()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiLeaveRoom) api.uiLeaveRoom();
+    });
+#endif
+    resetRace();
+}   // uiLeaveRoom
+
+// ---------------------------------------------------------------------------
+bool MultiplayerBridge::pollRoomUi(std::string& out)
+{
+#ifdef __EMSCRIPTEN__
+    const int version = EM_ASM_INT({ return globalThis.__stkMpUiVersion || 0; });
+    if (version == s_ui_version) return false;
+    s_ui_version = version;
+
+    EM_ASM({
+        const buf = $0;
+        const txt = globalThis.__stkMpUiBlob || '';
+        const enc = new TextEncoder();
+        for (let i = 0; i < 16384; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(txt), buf);
+    }, (int)s_ui_buf);
+
+    out = std::string(s_ui_buf);
+    return true;
+#else
+    (void)out;
+    return false;
+#endif
+}   // pollRoomUi
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::resetRace()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        globalThis.__stkMpStart = null;
+        globalThis.__stkMpBuf.length = 0;
+    });
+#endif
+    for (std::map<int, std::shared_ptr<GhostKart> >::iterator it =
+         s_ghosts.begin(); it != s_ghosts.end(); ++it)
+    {
+        if (it->second) it->second->hideNetworkKart();
+    }
+    s_active = false;
+    s_ghosts.clear();
+    s_server_to_world.clear();
+    s_last_seen.clear();
+    s_next_world_id = 1;
+}   // resetRace
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::pollStartRequest()
+{
+#ifdef __EMSCRIPTEN__
+    // Returns the requested lap count, or 0 when there is no pending request.
+    // The track name is UTF-8 copied into s_track_buf through HEAPU8.
+    int laps = EM_ASM_INT({
+        const req = globalThis.__stkMpStart;
+        if (!req || !req.track) return 0;
+        const bytes = new TextEncoder().encode(String(req.track));
+        const ptr = $0;
+        const n = Math.min(bytes.length, 127);
+        for (let i = 0; i < n; i++) HEAPU8[ptr + i] = bytes[i];
+        HEAPU8[ptr + n] = 0;
+        globalThis.__stkMpStart = null;
+        return Math.max(1, (req.laps | 0) || 3);
+    }, (int)s_track_buf);
+    if (laps > 0 && World::getWorld() == NULL)
+        startNetworkRace(std::string(s_track_buf), laps);
+#else
+    (void)s_track_buf;
+#endif
+}   // pollStartRequest
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::startNetworkRace(const std::string& track, int laps)
+{
+    RaceManager* rm = RaceManager::get();
+    if (rm == NULL) return;
+
+    // The main menu resets active players on entry, so the connection the
+    // kart-selection screen normally makes is gone when we bypass it. World
+    // dereferences getActivePlayer(0) for the local kart, so recreate it and
+    // route all input devices (keyboard + multitouch) to it.
+    StateManager* sm = StateManager::get();
+    if (sm->activePlayerCount() == 0)
+    {
+        PlayerProfile* profile = PlayerManager::getCurrentPlayer();
+        if (profile == NULL && PlayerManager::get()->getNumPlayers() > 0)
+            profile = PlayerManager::get()->getPlayer(0);
+        InputDevice* device = NULL;
+        if (input_manager != NULL &&
+            input_manager->getDeviceManager() != NULL)
+        {
+            device = input_manager->getDeviceManager()->getKeyboard(0);
+        }
+        int id = sm->createActivePlayer(profile, device);
+        if (input_manager != NULL &&
+            input_manager->getDeviceManager() != NULL)
+        {
+            input_manager->getDeviceManager()->setSinglePlayer(
+                sm->getActivePlayer(id));
+        }
+    }
+
+    // Only the local player has real physics; remote karts are visual ghosts.
+    rm->setNumKarts(1);
+    rm->setNumPlayers(1);
+    // setNumPlayers() default-constructs RemoteKartInfo with an empty kart
+    // name and player id -1, which crashes during world creation. Provide a
+    // complete record instead of going through the kart-selection screen.
+    RemoteKartInfo local_info(0, "tux", core::stringw(L"Player"), 0, false);
+    rm->setPlayerKart(0, local_info);
+    rm->setMajorMode(RaceManager::MAJOR_MODE_SINGLE);
+    rm->setCoinTarget(0);
+    rm->startSingleRace(track, laps, false);
+
+    s_active = true;
+    s_ghosts.clear();
+    s_server_to_world.clear();
+    s_last_seen.clear();
+    s_next_world_id = 1;
+}   // startNetworkRace
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::ensureGhostKart(int server_id, const std::string& ident,
+                                        const std::string& name, float hue)
+{
+    World* world = World::getWorld();
+    if (world == NULL) return;
+    if (s_ghosts.find(server_id) != s_ghosts.end()) return;
+    if ((int)s_ghosts.size() >= MP_MAX_KARTS - 1) return;
+
+    const int world_id = s_next_world_id++;
+
+    ReplayPlay::ReplayData rd;
+    rd.m_kart_list.push_back(ident);
+    rd.m_name_list.push_back(core::stringw(name.c_str()));
+    rd.m_kart_color.push_back(hue);
+    rd.m_laps = RaceManager::get()->getNumLaps();
+
+    std::shared_ptr<GhostKart> gk = std::make_shared<GhostKart>(
+        ident, world_id, world_id + 1, hue, rd);
+
+    // Kart::init() calls reset() internally, which calls GhostKart::update().
+    // Switch to network mode BEFORE init so the empty replay vectors are
+    // never indexed. The first state packet will place the kart correctly.
+    gk->setNetworkState(Vec3(0.0f, 0.0f, 0.0f),
+                        btQuaternion(0.0f, 0.0f, 0.0f, 1.0f), 0.0f);
+    gk->init(RaceManager::KT_GHOST);
+    gk->setController(new GhostController(gk.get(),
+                                          core::stringw(name.c_str())));
+
+    // Deliberately do NOT add this kart to World::m_karts. Per-kart world
+    // arrays (LinearWorld::m_kart_info, WorldWithRank::m_kart_track_sector,
+    // m_position_index) are sized once at race init; growing m_karts mid-race
+    // makes those lookups go out of bounds (Graph::findRoadSector crash).
+    // attachModel() already put the visual node in the scene root, so the
+    // bridge drives update()/updateGraphics() for these ghosts directly.
+    s_ghosts[server_id] = gk;
+    s_server_to_world[server_id] = world_id;
+}   // ensureGhostKart
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::pollRemoteStates()
+{
+#ifdef __EMSCRIPTEN__
+    // One EM_ASM call copies the whole queue into C++ memory; JS clears it.
+    const int count = EM_ASM_INT({
+        const buf = globalThis.__stkMpBuf;
+        if (!buf || !buf.length) return 0;
+        const n = Math.min((buf.length / 12) | 0, 8);
+        const ptr = $0;
+        for (let j = 0; j < n * 12; j++) HEAPF32[(ptr >> 2) + j] = buf[j];
+        globalThis.__stkMpBuf.length = 0;
+        return n;
+    }, (int)s_state_buf);
+#else
+    const int count = 0;
+#endif
+
+    World* world = World::getWorld();
+    if (world == NULL || count <= 0) return;
+
+    const float now = world->getTime();
+
+    for (int i = 0; i < count; i++)
+    {
+        const float* f = s_state_buf + i * MP_STRIDE;
+        const int server_id = (int)f[0];
+        if (server_id <= 0) continue;
+
+        if (s_ghosts.find(server_id) == s_ghosts.end())
+        {
+            // ident/name/hue are sent once with the first state; defaults are
+            // the local player's kart so a late join still renders something.
+            AbstractKart* local = world->getPlayerKart(0);
+            std::string ident = local ? local->getIdent() : std::string("tux");
+            std::string name = "RACER";
+            float hue = 0.0f;
+#ifdef __EMSCRIPTEN__
+            // Optional metadata buffer: [id, hue] plus a UTF-8 name string is
+            // overkill; JS sets globalThis.__stkMpMeta[id] when it announces a
+            // player. Keep the default ident for now.
+#endif
+            ensureGhostKart(server_id, ident, name, hue);
+        }
+
+        std::map<int, std::shared_ptr<GhostKart> >::iterator it =
+            s_ghosts.find(server_id);
+        if (it == s_ghosts.end()) continue;
+
+        btQuaternion rot(f[4], f[5], f[6], f[7]);
+        // f[8..10] are velocity components; use their magnitude for wheel spin.
+        const float speed = sqrtf(f[8] * f[8] + f[9] * f[9] + f[10] * f[10]);
+        it->second->setNetworkState(Vec3(f[1], f[2], f[3]), rot, speed);
+        s_last_seen[server_id] = now;
+    }
+}   // pollRemoteStates
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::updateGhostKarts(float dt)
+{
+    // Remote karts are intentionally not in World::m_karts (see
+    // ensureGhostKart). Drive their transforms and scene nodes here, once per
+    // rendered frame, in the same window as World::updateGraphics().
+    for (std::map<int, std::shared_ptr<GhostKart> >::iterator it =
+         s_ghosts.begin(); it != s_ghosts.end(); ++it)
+    {
+        GhostKart* gk = it->second.get();
+        // One physics tick is enough: network mode just copies the latest
+        // transform pushed by pollRemoteStates() and updates the kart model.
+        gk->update(1);
+        gk->updateGraphics(dt);
+    }
+}   // updateGhostKarts
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::expireStaleKarts()
+{
+    World* world = World::getWorld();
+    if (world == NULL) return;
+    const float now = world->getTime();
+
+    for (std::map<int, float>::iterator it = s_last_seen.begin();
+         it != s_last_seen.end(); ++it)
+    {
+        if (now - it->second > MP_STALE_SECONDS)
+        {
+            std::map<int, std::shared_ptr<GhostKart> >::iterator g =
+                s_ghosts.find(it->first);
+            if (g != s_ghosts.end()) g->second->hideNetworkKart();
+        }
+    }
+}   // expireStaleKarts
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::publishLocalState()
+{
+#ifdef __EMSCRIPTEN__
+    // Publish at roughly 30 Hz (the Worker caps relays at 25 Hz per player).
+    if ((++s_frame & 1) != 0) return;
+
+    World* world = World::getWorld();
+    if (world == NULL) return;
+    AbstractKart* kart = world->getPlayerKart(0);
+    if (kart == NULL) return;
+
+    const Vec3& p = kart->getXYZ();
+    const btQuaternion r = kart->getRotation();
+    const Vec3& v = kart->getVelocity();
+    int lap = 0;
+    LinearWorld* lw = dynamic_cast<LinearWorld*>(world);
+    if (lw != NULL) lap = lw->getLapForKart(kart->getWorldKartId());
+
+    EM_ASM({
+        if (globalThis.solrallyMp && globalThis.solrallyMp.publishLocalState)
+        {
+            globalThis.solrallyMp.publishLocalState(
+                $0, $1, $2,
+                $3, $4, $5, $6,
+                $7, $8, $9,
+                $10
+            );
+        }
+    }, p.x(), p.y(), p.z(), r.x(), r.y(), r.z(), r.w(),
+       v.x(), v.y(), v.z(), lap);
+#else
+    (void)s_frame;
+#endif
+}   // publishLocalState
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::update()
+{
+#ifdef __EMSCRIPTEN__
+    pollStartRequest();
+#endif
+    if (!s_active) return;
+
+    pollRemoteStates();
+    updateGhostKarts(1.0f / 60.0f);
+    publishLocalState();
+    expireStaleKarts();
+}   // update
+
+// ---------------------------------------------------------------------------
+bool MultiplayerBridge::isActive()
+{
+    return s_active;
+}   // isActive

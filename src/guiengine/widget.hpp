@@ -117,6 +117,8 @@ namespace GUIEngine
         PROP_EXTEND_LABEL,
         PROP_LABELS_LOCATION,
         PROP_MAX_ROWS,
+        PROP_MAX_COLUMNS,
+        PROP_ICON_OUTLINE,
         PROP_WRAP_AROUND,
         PROP_DIV_PADDING,
         PROP_KEEP_SELECTION,
@@ -330,6 +332,9 @@ namespace GUIEngine
 
         /** Only used if m_show_bounding_box is true */
         bool m_is_bounding_box_round;
+
+        /** Only used if m_show_bounding_box is true; draws an orange outline panel */
+        bool m_orange_border;
 
         /** Used in two cases :
             1) For 'placeholder' divisions; at the time the layout is created, there is nothing to

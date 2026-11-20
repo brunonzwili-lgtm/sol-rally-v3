@@ -1982,6 +1982,35 @@ void Skin::drawIconButton(const core::recti &rect, Widget* widget,
                                             true /* alpha */);
     }
 
+    // Optional thin orange frame drawn AROUND the thumbnail (set by
+    // icon_outline="true" on the ribbon in the GUI XML). Using the skin's
+    // rounded frame image keeps the outline outside of the artwork instead
+    // of baking it into every screenshot.
+    if (widget->m_properties[PROP_ICON_OUTLINE] == "true")
+    {
+        std::map<std::string, BoxRenderParams>::iterator it =
+            SkinConfig::m_render_params.find("orange_section::neutral");
+        if (it != SkinConfig::m_render_params.end())
+        {
+            const ITexture* frame = it->second.getImage();
+            if (frame != NULL)
+            {
+                const int pad = 3;
+                const core::recti frame_rect(
+                    sized_rect.UpperLeftCorner.X - pad,
+                    sized_rect.UpperLeftCorner.Y - pad,
+                    sized_rect.LowerRightCorner.X + pad,
+                    sized_rect.LowerRightCorner.Y + pad);
+                const core::recti source(0, 0, frame->getSize().Width,
+                                         frame->getSize().Height);
+                const SColor orange(255, 255, 140, 0);
+                const SColor colors[] = {orange, orange, orange, orange};
+                draw2DImage(frame, frame_rect, source, 0 /* no clipping */,
+                            colors, true /* alpha */);
+            }
+        }
+    }
+
     if (widget->m_type == WTYPE_MODEL_VIEW)
     {
         irr_driver->getVideoDriver()->enableMaterial2D();
@@ -2160,7 +2189,15 @@ void Skin::renderSections(PtrVector<Widget>* within_vector)
         {
             if (widget.m_show_bounding_box && widget.isVisible())
             {
-                if (widget.m_is_bounding_box_round)
+                if (widget.m_orange_border)
+                {
+                    core::recti rect(widget.m_x, widget.m_y,
+                                     widget.m_x + widget.m_w,
+                                     widget.m_y + widget.m_h );
+                    drawBoxFromStretchableTexture(&widget, rect,
+                      SkinConfig::m_render_params["orange_section::neutral"]);
+                }
+                else if (widget.m_is_bounding_box_round)
                 {
                     core::recti rect(widget.m_x, widget.m_y,
                                      widget.m_x + widget.m_w,

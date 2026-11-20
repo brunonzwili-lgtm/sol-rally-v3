@@ -16,5 +16,5 @@ mkdir -p /Users/h/Documents/stk-code-wasm/wasm/web/game
 cp ./bin/* /Users/h/Documents/stk-code-wasm/wasm/web/game/
 python3 /Users/h/Documents/stk-code-wasm/wasm/patch_js.py \
   /Users/h/Documents/stk-code-wasm/wasm/fragments \
-  /Users/h/Documents/stk-code-wasm/wasm/web/game/supertuxkart.js
+  /Users/h/Documents/stk-code-wasm/wasm/web/game/solrally.js
 echo "REBUILD_COMPLETE"

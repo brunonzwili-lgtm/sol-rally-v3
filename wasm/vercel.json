@@ -21,7 +21,7 @@
       ]
     },
     {
-      "source": "/game/supertuxkart.@(js|wasm)",
+      "source": "/game/solrally.@(js|wasm)",
       "headers": [
         {
           "key": "Cache-Control",

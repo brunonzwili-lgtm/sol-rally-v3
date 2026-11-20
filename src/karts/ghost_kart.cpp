@@ -39,7 +39,8 @@ GhostKart::GhostKart(const std::string& ident, unsigned int world_kart_id,
                  position, btTransform(btQuaternion(0, 0, 0, 1)),
                  HANDICAP_NONE,
                  std::make_shared<GE::GERenderInfo>(color_hue, true/*transparent*/)),
-                 m_replay_data(rd), m_last_egg_idx(0)
+                 m_replay_data(rd), m_last_egg_idx(0),
+                 m_network_mode(false), m_network_speed(0.0f)
 {
     m_graphical_y_offset = 0;
     m_finish_computed = false;
@@ -105,8 +106,41 @@ void GhostKart::updateGraphics(float dt)
 /** Updates the current event of the ghost kart using interpolation
  *  \param dt Time step size.
  */
+// ----------------------------------------------------------------------------
+void GhostKart::setNetworkState(const Vec3& pos, const btQuaternion& rot,
+                                float speed)
+{
+    m_network_mode = true;
+    m_network_transform = btTransform(rot, pos);
+    m_network_speed = speed;
+    if (m_node) m_node->setVisible(true);
+}   // setNetworkState
+
+// ----------------------------------------------------------------------------
+void GhostKart::hideNetworkKart()
+{
+    if (m_node) m_node->setVisible(false);
+}   // hideNetworkKart
+
+// ----------------------------------------------------------------------------
 void GhostKart::update(int ticks)
 {
+    // Live room multiplayer: a remote kart is driven by the latest state
+    // pushed from JS instead of a time-indexed replay.
+    if (m_network_mode)
+    {
+        setXYZ(m_network_transform.getOrigin());
+        setRotation(m_network_transform.getRotation());
+        Moveable::updatePosition();
+        const float dt = stk_config->ticks2Time(ticks);
+        // -1 disables the replay-index suspension lookup in KartModel::update.
+        // Network ghosts have no replay samples, so a real index would read
+        // out of bounds in getSuspensionLength().
+        getKartModel()->update(dt, dt * m_network_speed, 0.0f,
+                               m_network_speed, 0.0f, -1);
+        return;
+    }
+
     GhostController* gc = dynamic_cast<GhostController*>(getController());
     if (gc == NULL) return;
 

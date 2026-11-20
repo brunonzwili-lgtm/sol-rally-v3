@@ -238,6 +238,13 @@ public:
     // ------------------------------------------------------------------------
     static void     clear() { memset(m_world, 0, sizeof(m_world)); }
     // ------------------------------------------------------------------------
+    /** Adds a live remote (ghost) kart to the running race. Used by
+     *  MultiplayerBridge; the world id must match the vector index. */
+    void            addNetworkKart(const std::shared_ptr<AbstractKart>& kart)
+    {
+        m_karts.push_back(kart);
+    }   // addNetworkKart
+    // ------------------------------------------------------------------------
 
     // Pure virtual functions
     // ======================

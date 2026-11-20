@@ -1,17 +1,17 @@
 # Building from source
 
-In order to build SuperTuxKart from source, you'll need both the code and the assets (See <https://supertuxkart.net/Source_control> for more information):
+In order to build Sol Rally from source, you'll need both the code and the assets (See <https://solrally.invalid/Source_control> for more information):
 
 ```bash
-git clone https://github.com/supertuxkart/stk-code stk-code
-svn co https://svn.code.sf.net/p/supertuxkart/code/stk-assets stk-assets
+git clone https://github.com/solrally/stk-code stk-code
+svn co https://svn.code.sf.net/p/solrally/code/stk-assets stk-assets
 ```
 
-## Building SuperTuxKart on Linux
+## Building Sol Rally on Linux
 
 ### Dependencies
 
-To build SuperTuxKart from source, you'll need to install the following packages:
+To build Sol Rally from source, you'll need to install the following packages:
 
 * OpenAL (recommended: openal-soft-devel)
 * Ogg (libogg-dev)
@@ -89,11 +89,11 @@ Compilation instruction is explained there. If you don't need this feature, pass
 
 #### Shaderc for Vulkan support
 
-You need to compile [Shaderc](https://github.com/google/shaderc) for Vulkan support in SuperTuxKart if you are not building for Windows or macOS. If you don't need this feature, pass `-DNO_SHADERC=on` to CMake.
+You need to compile [Shaderc](https://github.com/google/shaderc) for Vulkan support in Sol Rally if you are not building for Windows or macOS. If you don't need this feature, pass `-DNO_SHADERC=on` to CMake.
 
 ### Compiling
 
-To compile SuperTuxKart, run the following commands inside the `stk-code` directory:
+To compile Sol Rally, run the following commands inside the `stk-code` directory:
 
 ```bash
 # go into the stk-code directory
@@ -110,7 +110,7 @@ cmake ..
 make -j$(nproc)
 ```
 
-STK can then be run from the build directory with `bin/supertuxkart`.
+STK can then be run from the build directory with `bin/solrally`.
 
 #### Keeping your build up to date
 
@@ -142,26 +142,26 @@ sudo make install
 ```
 
 The default install location is `/usr/local`, i.e. the data files will
-be written to `/usr/local/share/games/supertuxkart` and the executable
+be written to `/usr/local/share/games/solrally` and the executable
 will be copied to `/usr/local/bin`. To change the default installation
 location, specify `CMAKE_INSTALL_PREFIX` when running CMake, e.g.:
 `cmake .. -DCMAKE_INSTALL_PREFIX=/opt/stk`.
 
-## Building SuperTuxKart on Windows
+## Building Sol Rally on Windows
 
-To Build SuperTuxKart on Windows, follow these instructions:
+To Build Sol Rally on Windows, follow these instructions:
 
 1. Download and install Visual Studio from here: [Visual Studio - Download](https://www.visualstudio.com/downloads/). The free Visual Studio Community edition works fine. Remember to select "Desktop development with C++" in the installer.
 
-2. If you want the stable version, download the SuperTuxKart source package from the latest stable version of [SuperTuxKart on GitHub](https://github.com/supertuxkart/stk-code/releases) and unpack it.
+2. If you want the stable version, download the Sol Rally source package from the latest stable version of [Sol Rally on GitHub](https://github.com/solrally/stk-code/releases) and unpack it.
 
-3. If you want the development version, you will need a Git client and an SVN client. More information can be found here: [SuperTuxKart.net - Source Control](https://supertuxkart.net/Source_control).
-Open your file browser and find somewhere you want to put the development version of SuperTuxKart. For example in C:\\Users\\\<Your Username\> as the Git and SVN clients will have write permissions there, and you should create its own directory, for example "SuperTuxKart-dev". Enter that directory, and create a directory inside called "stk-assets", and enter it. If you installed TortoiseSVN, right-click, select TortoiseSVN -> Checkout... and paste the corresponding URL found in [SuperTuxKart.net - Source Control](https://supertuxkart.net/Source_control). While it is downloading the game assets, go back to your file browser and move one level up (if you followed the example that directory would be named "SuperTuxKart-dev"). Right-click again somewhere empty and select "Git clone..." and paste the corresponding link found in [SuperTuxKart.net - Source Control](https://supertuxkart.net/Source_control).
+3. If you want the development version, you will need a Git client and an SVN client. More information can be found here: [Sol Rally.net - Source Control](https://solrally.invalid/Source_control).
+Open your file browser and find somewhere you want to put the development version of Sol Rally. For example in C:\\Users\\\<Your Username\> as the Git and SVN clients will have write permissions there, and you should create its own directory, for example "Sol Rally-dev". Enter that directory, and create a directory inside called "stk-assets", and enter it. If you installed TortoiseSVN, right-click, select TortoiseSVN -> Checkout... and paste the corresponding URL found in [Sol Rally.net - Source Control](https://solrally.invalid/Source_control). While it is downloading the game assets, go back to your file browser and move one level up (if you followed the example that directory would be named "Sol Rally-dev"). Right-click again somewhere empty and select "Git clone..." and paste the corresponding link found in [Sol Rally.net - Source Control](https://solrally.invalid/Source_control).
 *Note: Both `stk-code` and `stk-assets` **must** be in the same directory, otherwise the build will likely fail!*
 
-4. If you got the stable version, download the Windows dependencies package from [SuperTuxKart on GitHub - Dependencies Releases](https://github.com/supertuxkart/dependencies/releases), find the stk-code version there and download the `dependencies(arch).zip` as needed and unpack the archive into the `stk-code` directory.
+4. If you got the stable version, download the Windows dependencies package from [Sol Rally on GitHub - Dependencies Releases](https://github.com/solrally/dependencies/releases), find the stk-code version there and download the `dependencies(arch).zip` as needed and unpack the archive into the `stk-code` directory.
 
-5. If you got the development version go to SuperTuxKart-dev in your file browser, then visit [SuperTuxKart on GitHub - Dependencies latest preview release](https://github.com/supertuxkart/dependencies/releases/tag/preview)
+5. If you got the development version go to Sol Rally-dev in your file browser, then visit [Sol Rally on GitHub - Dependencies latest preview release](https://github.com/solrally/dependencies/releases/tag/preview)
 and unpack the archive into the `stk-code` directory. Download `i686` if you use Win32 generator of MSVC, `x86_64` for x64, `armv7` for ARM and `aarch64` for ARM64.
 
 6. Download CMake from here: [CMake - download page](https://cmake.org/download/), install it; once CMake is installed, double click on the CMake icon on your desktop, and point it towards your `stk-code` directory in the 'Where is the source code' field, and point 'Where to build the binaries' to a new directory called `build` or `bld` inside the stk-code directory.
@@ -170,9 +170,9 @@ and unpack the archive into the `stk-code` directory. Download `i686` if you use
 
     Confirm your selection; *Please look at the table below to avoid confusion between version numbers and releases of Visual Studio*; CMake will begin creating the required files for the build in the directory. If you want to do a 64-bit build, select the version of Visual Studio you installed with "Win64" appended. Press the 'Generate' button.
 
-8. Navigate to your build directory and open the `SuperTuxKart.sln` file; Visual Studio will now load the solution.
+8. Navigate to your build directory and open the `Sol Rally.sln` file; Visual Studio will now load the solution.
 
-9. In the 'Solution Explorer', right click on the `supertuxkart` project and select "Set as StartUp project".
+9. In the 'Solution Explorer', right click on the `solrally` project and select "Set as StartUp project".
 
 10. Open the 'Build' menu and select 'Build Solution'; or, press the default keyboard shortcut: `CTRL + SHIFT + B` to build the solution.
 
@@ -185,13 +185,13 @@ and unpack the archive into the `stk-code` directory. Download `i686` if you use
 | Visual Studio 2015    | 14      |
 | Visual Studio 2013    | 13      |
 
-## Building SuperTuxKart on Windows (from PowerShell/Command line)
+## Building Sol Rally on Windows (from PowerShell/Command line)
 
 1. Download and install Visual Studio from here: [Visual Studio - Download](https://www.visualstudio.com/downloads/), the free Visual Studio Community edition works fine.
 
-2. Download a source package from either [SuperTuxKart on GitHub](https://github.com/supertuxkart/stk-code/releases) or [SuperTuxKart.net - Source Control](https://supertuxkart.net/Source_control)
-NOTE: the `stk-code` and `stk-assets` directories **must** be in the same directory, `stk-assets` is not needed if you download the full source tarball `(SuperTuxKart-version-src.tar.xz)`.
-3. Download the Windows dependencies package from [SuperTuxKart on GitHub - Dependencies latest preview release](https://github.com/supertuxkart/dependencies/releases/tag/preview)
+2. Download a source package from either [Sol Rally on GitHub](https://github.com/solrally/stk-code/releases) or [Sol Rally.net - Source Control](https://solrally.invalid/Source_control)
+NOTE: the `stk-code` and `stk-assets` directories **must** be in the same directory, `stk-assets` is not needed if you download the full source tarball `(Sol Rally-version-src.tar.xz)`.
+3. Download the Windows dependencies package from [Sol Rally on GitHub - Dependencies latest preview release](https://github.com/solrally/dependencies/releases/tag/preview)
 and unpack the archive into the `stk-code` directory. Download `i686` if you use Win32 generator of MSVC, `x86_64` for x64, `armv7` for ARM and `aarch64` for ARM64.
 4. Download CMake from here: [CMake - download page](https://cmake.org/download/); and install it. Navigate to the `stk-code` directory, and create a directory called "build":
 
@@ -209,18 +209,18 @@ and unpack the archive into the `stk-code` directory. Download `i686` if you use
 6. Now that CMake finished configuring and creating the necessary files for the build, run the build command in the same directory:
 
     ```cmd
-    msbuild.exe SuperTuxKart.sln
+    msbuild.exe Sol Rally.sln
     ```
 
-SuperTuxKart can now be run as `bin\Debug\supertuxkart.exe` or `bin\Release\supertuxkart.exe`.
+Sol Rally can now be run as `bin\Debug\solrally.exe` or `bin\Release\solrally.exe`.
 
-## Building SuperTuxKart on Windows using LLVM MinGW
+## Building Sol Rally on Windows using LLVM MinGW
 
 1. Get the LLVM Mingw archive [here](https://github.com/mstorsjo/llvm-mingw/releases/latest), get the `*-msvcrt-i686.zip or` `*-msvcrt-x86_64.zip` depending on whether you have an Intel / AMD 32 or 64-bit Windows. If you are using ARM64 Windows get the `*-msvcrt-i686.zip` should be fine (untested). After downloading extract it as `C:\llvm-mingw` so `C:\llvm-mingw` contains `bin`, `include`, `lib`, etc.
 2. Get Ninja [here](https://github.com/ninja-build/ninja/releases/latest), download the `ninja-win.zip` and extract the `ninja.exe` from the archive to `C:\llvm-mingw`. If you are not using Intel / AMD 64-bit Windows use [this link](https://packages.msys2.org/package/mingw-w64-i686-ninja) and extract `mingw32\bin\ninja.exe` inside the `tar.zst`.
-3. Download a source package from either [SuperTuxKart on GitHub](https://github.com/supertuxkart/stk-code/releases) or [SuperTuxKart.net - Source Control](https://supertuxkart.net/Source_control)
-NOTE: the `stk-code` and `stk-assets` directories **must** be in the same directory, `stk-assets` is not needed if you download the full source tarball `(SuperTuxKart-version-src.tar.xz)`. Also make sure they lie within the C drive.
-4. Download the Windows dependencies package from [SuperTuxKart on GitHub - Dependencies latest preview release](https://github.com/supertuxkart/dependencies/releases/tag/preview)
+3. Download a source package from either [Sol Rally on GitHub](https://github.com/solrally/stk-code/releases) or [Sol Rally.net - Source Control](https://solrally.invalid/Source_control)
+NOTE: the `stk-code` and `stk-assets` directories **must** be in the same directory, `stk-assets` is not needed if you download the full source tarball `(Sol Rally-version-src.tar.xz)`. Also make sure they lie within the C drive.
+4. Download the Windows dependencies package from [Sol Rally on GitHub - Dependencies latest preview release](https://github.com/solrally/dependencies/releases/tag/preview)
 and unpack the archive into the `stk-code` directory. Download `i686` if you compile for Intel / AMD 32-bit, `x86_64` for Intel / AMD 64-bit, `armv7` for ARM 32-bit and `aarch64` for ARM 64-bit version of Windows.
 5. Download CMake from here: [CMake - download page](https://cmake.org/download/), install it; once CMake is installed, double click on the CMake icon on your desktop, and point it towards your `stk-code` directory in the 'Where is the source code' field, and point 'Where to build the binaries' to a new directory called `build` inside the stk-code directory.
 ### For cmake-gui
@@ -234,7 +234,7 @@ and unpack the archive into the `stk-code` directory. Download `i686` if you com
     ```cmd
     C:\llvm-mingw\ninja.exe
     ```
-SuperTuxKart can now be run as `bin\supertuxkart.exe`.
+Sol Rally can now be run as `bin\solrally.exe`.
 
 ### For PowerShell/Command Prompt
 6. Once inside the build directory, run the CMake command using command line `cmd.exe` or PowerShell:
@@ -248,15 +248,15 @@ SuperTuxKart can now be run as `bin\supertuxkart.exe`.
     C:\llvm-mingw\ninja.exe
     ```
 
-SuperTuxKart can now be run as `bin\supertuxkart.exe`.
+Sol Rally can now be run as `bin\solrally.exe`.
 
-## Building SuperTuxKart on macOS
+## Building Sol Rally on macOS
 
 ### Getting Started
 
 Install the developer tools, either from the OS X Install DVD or from Apple's website.
 
-Download `dependencies-macosx.tar.xz` from the `Assets` section [here](https://github.com/supertuxkart/dependencies/releases) and extract it inside the `stk-code` directory, use the `preview` version for git stk-code.
+Download `dependencies-macosx.tar.xz` from the `Assets` section [here](https://github.com/solrally/dependencies/releases) and extract it inside the `stk-code` directory, use the `preview` version for git stk-code.
 
 Build STK:
 
@@ -275,9 +275,9 @@ Add ` -DCMAKE_OSX_DEPLOYMENT_TARGET=10.9` for 10.9 compatibility.
 By default, the executable that is produced is not ready for distribution. Install <https://github.com/auriamg/macdylibbundler> and run:
 
 ```bash
-dylibbundler -od -b -x ./bin/SuperTuxKart.app/Contents/MacOS/supertuxkart -d ./bin/SuperTuxKart.app/Contents/libs/ -p @executable_path/../libs/ -s ../dependencies-macosx/lib
+dylibbundler -od -b -x ./bin/Sol Rally.app/Contents/MacOS/solrally -d ./bin/Sol Rally.app/Contents/libs/ -p @executable_path/../libs/ -s ../dependencies-macosx/lib
 ```
 
 Add `-ns` to disable ad-hoc codesigning.
 
-Afterwards, copy the contents of `stk-assets` into `/SuperTuxKart.app/Contents/Resources/data`.
+Afterwards, copy the contents of `stk-assets` into `/Sol Rally.app/Contents/Resources/data`.

@@ -19,7 +19,7 @@
             <icon-button id="exit" width="128" height="128" icon="gui/icons/main_quit.png"
                          I18N="Race paused button" raw_text="Text" word_wrap="true"/>
 
-            <icon-button id="newrace" width="128" height="128" icon="gui/icons/main_race.png"
+            <icon-button id="newrace" width="128" height="128" icon="gui/icons/orange_racing_wheel.png"
                     I18N="Race paused button" raw_text="Text" word_wrap="true"/>
 
             <icon-button id="restart" width="128" height="128" icon="gui/icons/restart.png"
@@ -28,11 +28,7 @@
             <icon-button id="endrace" width="128" height="128" icon="gui/icons/race_giveup.png"
                          I18N="Race paused button" text="Give Up Race" word_wrap="true"/>
 
-            <icon-button id="options" width="128" height="128" icon="gui/icons/main_options.png"
-                         I18N="Race paused button" text="Options" word_wrap="true"/>
 
-            <icon-button id="help" width="128" height="128" icon="gui/icons/main_help.png"
-                    I18N="Race paused button" text="Help" word_wrap="true"/>
 
         </buttonbar>
 

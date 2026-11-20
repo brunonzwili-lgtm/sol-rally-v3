@@ -67,6 +67,20 @@ void RaceSetupScreen::init()
     RibbonWidget* w = getWidget<RibbonWidget>("difficulty");
     assert( w != NULL );
 
+    {
+        const irr::video::SColor white(255, 255, 255, 255);
+        // Keep the regular (normal-size) font: BoldFace is a title face that
+        // ignores the override colour and always renders the skin's yellow
+        // gradient. Only override the colour so the labels read white.
+        for (Widget* child : w->getChildren())
+        {
+            if (IconButtonWidget* btn = dynamic_cast<IconButtonWidget*>(child))
+            {
+                btn->setLabelColor(white);
+            }
+        }
+    }
+
     RaceManager::get()->setMajorMode(RaceManager::MAJOR_MODE_SINGLE);
     if (UserConfigParams::m_difficulty == RaceManager::DIFFICULTY_BEST &&
         PlayerManager::getCurrentPlayer()->isLocked("difficulty_best"))
@@ -97,6 +111,24 @@ void RaceSetupScreen::init()
     w2->addItem( name4, IDENT_STRIKES, RaceManager::getIconOf(RaceManager::MINOR_MODE_FREE_FOR_ALL));
 
     w2->updateItemDisplay();
+
+    {
+        const irr::video::SColor white(255, 255, 255, 255);
+        // The description shown under the game-mode grid is a separate shared
+        // label owned by the DynamicRibbonWidget. Keep its regular font so the
+        // white override colour is respected (BoldFace is a title font).
+        w2->setBottomLabelColor(white);
+        for (Widget* row : w2->getChildren())
+        {
+            for (Widget* child : row->getChildren())
+            {
+                if (IconButtonWidget* btn = dynamic_cast<IconButtonWidget*>(child))
+                {
+                    btn->setLabelColor(white);
+                }
+            }
+        }
+    }
 
     // restore saved game mode (fall back to Mainnet Race if the saved
     // mode was one of the removed ones)

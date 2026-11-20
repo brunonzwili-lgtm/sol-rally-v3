@@ -1,18 +1,22 @@
 import pako from "https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm";
+import * as mp from "./multiplayer.js?v=98";
 
 let db = null;
-let db_name = "stk_db";
+let db_name = "stk_db_v4";
 let store_name = "stk_store";
 let idbfs_mount = null;
 // Bump whenever the packed assets change: the browser caches the unpacked
 // tarball in IndexedDB under this version, so without a bump a stale copy
 // keeps being reused and asset edits never appear.
-let data_version = 56;
+let data_version = 98;
 
 let start_button = document.getElementById("start_button");
 let status_text = document.getElementById("status_text");
 let info_container = document.getElementById("info_container");
+let landing_stack = document.getElementById("landing_stack");
+let bg_video = document.getElementById("bg_video");
 let quality_select = document.getElementById("quality_select");
+let reset_button = document.getElementById("reset_button");
 
 let syncing_fs = false;
 let config = {};
@@ -47,11 +51,16 @@ function request_async(request) {
 }
 
 async function delete_db() {
-  if (db) {
-    db.close();
-    db = null;
-  }
-  await request_async(indexedDB.deleteDatabase(db_name));
+  // Do NOT use indexedDB.deleteDatabase() here: it never resolves while any
+  // other tab holds a connection to the same database, which left the page
+  // stuck on "Loading game files..." forever. Clearing the object store
+  // works with a normal transaction and cannot be blocked that way.
+  let store = await load_store();
+  await new Promise((resolve, reject) => {
+    let request = store.clear();
+    request.onerror = (event) => reject(event);
+    request.onsuccess = () => resolve();
+  });
 }
 
 async function load_store() {
@@ -293,7 +302,15 @@ function sync_idbfs(populate = false) {
 }
 
 function wait_for_frame() {
-  return new Promise((resolve) => {requestAnimationFrame(resolve)});
+  // A backgrounded tab may never fire requestAnimationFrame. That would stall
+  // a race started by a room event while the player is on another tab, so
+  // fall back to a short timer.
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    requestAnimationFrame(finish);
+    setTimeout(finish, 250);
+  });
 }
 
 function set_websocket_url(url) {
@@ -317,23 +334,58 @@ async function main() {
   if (config.ws_enabled) {
     set_websocket_url(config.ws_proxy);
   }
+  // The room client stays configured even though the UI now lives inside the
+  // game: the STK GUI screen calls it through the C++ bridge.
+  if (config.multiplayer_url) mp.configureMultiplayer(config.multiplayer_url);
 
   start_button.onclick = start_game;
+  if (reset_button) reset_button.onclick = reset_cache;
   start_button.disabled = false;
   status_text.innerText = "";
+}
+
+// Escape hatch for a stuck loader: clear the cached data pack and reload.
+async function reset_cache() {
+  status_text.textContent = "Clearing cached game files...";
+  if (reset_button) reset_button.style.display = "none";
+  try {
+    await delete_db();
+  } catch (e) {
+    console.warn("reset_cache: clear failed", e);
+  }
+  location.reload();
+}
+
+function watch_load() {
+  // If the loader is still on its first message, something is hanging before
+  // the download even starts (usually a stale/blocked IndexedDB cache).
+  let watchdog = setTimeout(() => {
+    if (status_text.textContent === "Loading game files...") {
+      status_text.textContent =
+        "Loading game files... taking too long? Close other tabs with this site open, then reset the cache.";
+      if (reset_button) reset_button.style.display = "inline-block";
+    }
+  }, 12000);
+  return watchdog;
 }
 
 async function start_game() {
   status_text.textContent = "Loading game files...";
   start_button.disabled = true;
+  if (reset_button) reset_button.style.display = "none";
+  let watchdog = watch_load();
   try {
     await load_data();
   }
   catch (e) {
+    clearTimeout(watchdog);
     status_text.textContent = `Failed to load game files: ${e.message || e}`;
     start_button.disabled = false;
+    if (reset_button) reset_button.style.display = "inline-block";
     throw e;
   }
+  clearTimeout(watchdog);
+  if (reset_button) reset_button.style.display = "none";
   await wait_for_frame();
   status_text.textContent = "Launching game...";
 
@@ -348,6 +400,7 @@ async function start_game() {
     console.log("Canvas drawing buffer:", canvas.width, "x", canvas.height);
     callMain();
     postRun();
+    globalThis.__solrallyGameStarted = true;
   } catch (e) {
     console.error("run() failed:", e);
     show_fatal(`Game launch failed: ${e.message || e}`);
@@ -356,6 +409,9 @@ async function start_game() {
   }
   info_container.style.zIndex = 0;
   info_container.style.display = "none";
+  if (landing_stack) { landing_stack.style.zIndex = 0; landing_stack.style.display = "none"; }
+  if (bg_video) { bg_video.pause(); bg_video.style.display = "none"; }
+  globalThis.set_touch_controls(true);
   sync_idbfs();
 
   console.warn("Warning: Opening devtools may harm the game's performance.");
@@ -377,7 +433,7 @@ function install_runtime_error_hooks() {
     start_button.disabled = false;
   };
   window.addEventListener("error", (e) => {
-    if (!e.filename || e.filename.includes("supertuxkart") || e.filename.includes("script.js")) {
+    if (!e.filename || e.filename.includes("solrally") || e.filename.includes("script.js")) {
       console.error("window.onerror:", e.message);
       record_runtime_log("window.onerror: " + e.message);
     }
@@ -397,13 +453,16 @@ function show_fatal(msg) {
   // Re-show the overlay so the message is visible instead of a black canvas.
   info_container.style.display = "";
   info_container.style.zIndex = 2;
+  if (landing_stack) { landing_stack.style.display = ""; landing_stack.style.zIndex = 2; }
+  if (bg_video) { bg_video.style.display = ""; bg_video.play().catch(() => {}); }
+  globalThis.set_touch_controls(false);
   start_button.disabled = false;
 }
 
 Module["canvas"] = document.getElementById("canvas")
 
 // Bust stale caches on the wasm binary.
-// An old cached supertuxkart.wasm paired with the current supertuxkart.js
+// An old cached solrally.wasm paired with the current solrally.js
 // aborts with "No EM_ASM constant found at address ...". Versioning the URL
 // guarantees a matching pair no matter what any CDN or browser cached.
 Module["locateFile"] = (path) =>
@@ -418,3 +477,171 @@ let poll_runtime_interval = setInterval(() => {
     clearInterval(poll_runtime_interval);
   }
 }, 100);
+
+// Neon submit feedback stays visible after the landing page is hidden, so a
+// finished race always reports whether its lap was actually recorded.
+(function install_submit_toast() {
+  const toast = document.createElement("div");
+  toast.id = "submit_toast";
+  toast.setAttribute("role", "status");
+  Object.assign(toast.style, {
+    position: "fixed",
+    left: "50%",
+    bottom: "24px",
+    transform: "translateX(-50%)",
+    maxWidth: "90vw",
+    padding: "10px 18px",
+    borderRadius: "999px",
+    background: "rgba(8, 12, 20, 0.9)",
+    border: "1px solid rgba(255, 255, 255, 0.35)",
+    color: "#ffffff",
+    font: "600 14px/1.3 system-ui, sans-serif",
+    textAlign: "center",
+    pointerEvents: "none",
+    zIndex: "9999",
+    display: "none",
+  });
+  document.body.appendChild(toast);
+
+  // The compiled game prints "Recorded on Neon" for both real Neon writes and
+  // local fallbacks. Correct it here from the transaction prefix so the toast
+  // is always honest, even before the C++ fix ships.
+  function sanitizeStatus(s) {
+    if (/^Recorded on Neon/i.test(s) && /Tx\s+local-/i.test(s)) {
+      return s.replace(/^Recorded on Neon/i, "Neon unavailable - lap queued for retry");
+    }
+    return s;
+  }
+  let last_msg = "";
+  let hide_at = 0;
+  setInterval(() => {
+    const msg = sanitizeStatus(String(globalThis.__solrallyStatus || ""));
+    const now = Date.now();
+    if (msg && msg !== last_msg) {
+      last_msg = msg;
+      toast.textContent = msg;
+      toast.style.display = "block";
+      hide_at = now + 7000;
+    } else if (hide_at && now > hide_at) {
+      toast.style.display = "none";
+      hide_at = 0;
+    }
+  }, 400);
+})();
+
+// ---------------------------------------------------------------------------
+// Touch controls. The WASM game only reads keyboard events, so each on-screen
+// button synthesises the matching key press/release. Arrow keys drive steering
+// and acceleration; the action buttons mirror the game's default key binds.
+// ---------------------------------------------------------------------------
+(function install_touch_controls() {
+  const specs = {
+    ArrowUp:    { key: "ArrowUp",    code: "ArrowUp",    keyCode: 38 },
+    ArrowDown:  { key: "ArrowDown",  code: "ArrowDown",  keyCode: 40 },
+    ArrowLeft:  { key: "ArrowLeft",  code: "ArrowLeft",  keyCode: 37 },
+    ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
+    Space:      { key: " ",          code: "Space",      keyCode: 32 },
+    Enter:      { key: "Enter",      code: "Enter",      keyCode: 13 },
+    Escape:     { key: "Escape",     code: "Escape",     keyCode: 27 },
+    Backspace:  { key: "Backspace",  code: "Backspace",  keyCode: 8  },
+    KeyN:       { key: "n",          code: "KeyN",       keyCode: 78 },
+    KeyV:       { key: "v",          code: "KeyV",       keyCode: 86 },
+  };
+
+  const overlay = document.getElementById("touch_controls");
+  const canvas = document.getElementById("canvas");
+  const pointer_keys = new Map();   // pointerId -> button element
+  const key_holders = new Map();    // key name -> number of fingers holding it
+  const held_buttons = new Map();   // key name -> button element
+
+  // ?touch=1 forces the overlay on (useful for testing on a desktop).
+  const query = new URLSearchParams(location.search);
+  const touch_capable = query.has("touch") ||
+    (navigator.maxTouchPoints || 0) > 0 ||
+    (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+  let game_running = false;
+
+  function dispatch_key(name, down) {
+    const spec = specs[name];
+    if (!spec) return;
+    const event = new KeyboardEvent(down ? "keydown" : "keyup", {
+      key: spec.key,
+      code: spec.code,
+      bubbles: false,
+      cancelable: true,
+      repeat: false,
+    });
+    // Synthetic KeyboardEvents ignore keyCode/which in most browsers, but
+    // Emscripten's SDL bridge reads them, so define them explicitly.
+    Object.defineProperties(event, {
+      keyCode:  { get: () => spec.keyCode },
+      which:    { get: () => spec.keyCode },
+      charCode: { get: () => (down && spec.keyCode === 32 ? 32 : 0) },
+    });
+    // Emscripten normally binds keydown to window; dispatch to the other
+    // plausible targets too so a different SDL build still receives it.
+    [window, document, canvas].forEach((target) => {
+      if (target) target.dispatchEvent(event);
+    });
+  }
+
+  function release_pointer(pointer_id) {
+    const button = pointer_keys.get(pointer_id);
+    if (!button) return;
+    pointer_keys.delete(pointer_id);
+    const name = button.dataset.key;
+    const holders = (key_holders.get(name) || 1) - 1;
+    if (holders > 0) {
+      key_holders.set(name, holders);
+      return;
+    }
+    key_holders.delete(name);
+    held_buttons.delete(name);
+    button.classList.remove("down");
+    dispatch_key(name, false);
+  }
+
+  function release_all() {
+    Array.from(pointer_keys.keys()).forEach(release_pointer);
+  }
+
+  if (overlay) {
+    overlay.querySelectorAll(".touch_btn").forEach((button) => {
+      const name = button.dataset.key;
+      if (!specs[name]) return;
+      held_buttons.set(name, button);
+
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        if (pointer_keys.has(event.pointerId)) return;
+        pointer_keys.set(event.pointerId, button);
+        const holders = (key_holders.get(name) || 0) + 1;
+        key_holders.set(name, holders);
+        button.classList.add("down");
+        if (holders === 1) dispatch_key(name, true);
+        try { button.setPointerCapture(event.pointerId); } catch (e) {}
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+        button.addEventListener(type, (event) => release_pointer(event.pointerId));
+      });
+      button.addEventListener("contextmenu", (event) => event.preventDefault());
+      button.addEventListener("dragstart", (event) => event.preventDefault());
+    });
+  }
+
+  window.addEventListener("blur", release_all);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) release_all();
+  });
+
+  globalThis.set_touch_controls = function (running) {
+    game_running = !!running;
+    if (!overlay) return;
+    const show = game_running && touch_capable;
+    overlay.classList.toggle("enabled", show);
+    overlay.setAttribute("aria-hidden", show ? "false" : "true");
+    if (!show) release_all();
+  };
+
+  globalThis.set_touch_controls(false);
+})();

@@ -1349,14 +1349,13 @@ void World::updateHighscores(int* best_highscore_rank)
             StringUtils::wideToUtf8(k->getController()->getName()),
             k->getFinishTime() * 1000.0f);
 
-        // Auto-submit if a wallet is connected, so the player does not have
-        // to visit the leaderboard screen by hand. The result is still in
-        // the bridge's memory, so submitRaceResult() can read it.
-        if (!NightBridge::connectedAccount().empty())
-        {
-            NightBridge::submitRaceResult();
-            NightBridge::clearRaceResult();
-        }
+        // Auto-submit the finished lap so it shows up on the leaderboard
+        // without requiring a manual visit (and a connected wallet). Neon
+        // writes do not need gas, so even guest races can be recorded. The
+        // result is still in the bridge's memory, so submitRaceResult() can
+        // read it.
+        NightBridge::submitRaceResult();
+        NightBridge::clearRaceResult();
 
         Highscores* highscores = getHighscores();
         float highscore_value = RaceManager::get()->isLapTrialMode() ? static_cast<float>(getFinishedLapsOfKart(index[pos]))

@@ -8,22 +8,22 @@ yum install wget; cd /tmp; wget https://dl.fedoraproject.org/pub/epel/7/x86_64/P
 yum install gcc-c++ cmake openssl-devel libcurl-devel zlib-devel enet
 ```
 ### Hosting WAN (public internet) server
-You are required to have an stk online account first, go [here](https://online.supertuxkart.net/register.php) for registration.
+You are required to have an stk online account first, go [here](https://online.solrally.invalid/register.php) for registration.
 
 It is recommended you have a saved user in your computer to allow hosting multiple servers simultaneously with the same account, if you have a fresh STK installation, first run:
 
 If you intend to keep your server always on (24x7) you are required to implement port forward / direct connection with NAT penetration in your network, we will regularly remove any servers not following this rule.
 
-`supertuxkart --init-user --login=your_registered_name --password=your_password`
+`solrally --init-user --login=your_registered_name --password=your_password`
 
 After that you should see `Done saving user, leaving` in terminal if it successfully logged in.
 
 Than you can just run:
 
-`supertuxkart --server-config=your_config.xml --network-console`
+`solrally --server-config=your_config.xml --network-console`
 
 It will create that xml configuration file if not found in current directory, you can type `quit` in terminal, than you can edit that file for further configuration as required.
-` --network-console` should not be used if you run supertuxkart server later with systemd service, see issue [#4299](https://github.com/supertuxkart/stk-code/issues/4299).
+` --network-console` should not be used if you run solrally server later with systemd service, see issue [#4299](https://github.com/solrally/stk-code/issues/4299).
 
 The current server configuration xml looks like this:
 ```xml
@@ -84,7 +84,7 @@ The current server configuration xml looks like this:
     <!-- Disable it to turn off all stun related code in server, it allows for saving of server resources if your server is not behind a firewall. -->
     <firewalled-server value="true" />
 
-    <!-- Enable to allow IPv6 connection if you have a public IPv6 address. STK currently uses dual-stack mode which requires server to have both IPv4 and IPv6 and listen to same port. If STK detects your server has no public IPv6 address or port differs between IPv4 and IPv6 then it will use IPv4 only socket. For system which doesn't support dual-stack socket (like OpenBSD) you may fail to be connected by IPv4 clients. You can override the detection in config.xml at supertuxkart config-0.10 folder, with default-ip-type option. -->
+    <!-- Enable to allow IPv6 connection if you have a public IPv6 address. STK currently uses dual-stack mode which requires server to have both IPv4 and IPv6 and listen to same port. If STK detects your server has no public IPv6 address or port differs between IPv4 and IPv6 then it will use IPv4 only socket. For system which doesn't support dual-stack socket (like OpenBSD) you may fail to be connected by IPv4 clients. You can override the detection in config.xml at solrally config-0.10 folder, with default-ip-type option. -->
     <ipv6-connection value="true" />
 
     <!-- No server owner in lobby which can control the starting of game or kick any players. -->
@@ -211,7 +211,7 @@ Notice: You don't need to make any firewall or router configuration changes if y
 ### Hosting LAN (local internet) server
 Everything is basically the same as WAN one, except you don't need an stk online account, just do:
 
-`supertuxkart --server-config=your_config.xml --lan-server=your_server_name --network-console`
+`solrally --server-config=your_config.xml --lan-server=your_server_name --network-console`
 
 For LAN server it is required that the server and server discovery port is connectable by clients directly, no NAT penetration will be done in LAN.
 
@@ -220,14 +220,14 @@ LAN server can be connected too by typing your server public address (with port)
 ------
 After the first time configuration, you can just start the server with the command:
 
-`supertuxkart --server-config=your_config.xml`, regardless of whether LAN or WAN server is chosen (of course you need to have a saved user for the WAN one), by default your server logging will be saved to the STK configuration directory with a name of `your_config.log`, given that the server configuration filename is `your_config.xml`.
+`solrally --server-config=your_config.xml`, regardless of whether LAN or WAN server is chosen (of course you need to have a saved user for the WAN one), by default your server logging will be saved to the STK configuration directory with a name of `your_config.log`, given that the server configuration filename is `your_config.xml`.
 
-You can find out that directory location [here (See Where is the configuration stored?)](https://supertuxkart.net/FAQ)
+You can find out that directory location [here (See Where is the configuration stored?)](https://solrally.invalid/FAQ)
 
 ## Testing server
 There is a network AI tester in STK which can use AI on player controller for server hosting linear races game mode, which helps automating the testing for servers, to enable it use it on lan server:
 
-`supertuxkart --connect-now=x.x.x.x:y --network-ai=n --no-graphics`
+`solrally --connect-now=x.x.x.x:y --network-ai=n --no-graphics`
 
 Remove `--no-graphics` if you want to see the AI racing. You can also run network AI tester in server-only build of STK.
 
@@ -261,7 +261,7 @@ CREATE TABLE IF NOT EXISTS (table name above)
     username TEXT NOT NULL, -- First player name in the host (if the host has splitscreen player)
     player_num INTEGER UNSIGNED NOT NULL, -- Number of player(s) from the host, more than 1 if it has splitscreen player
     country_code TEXT NULL DEFAULT NULL, -- 2-letter country code of the host
-    version TEXT NOT NULL, -- SuperTuxKart version of the host
+    version TEXT NOT NULL, -- Sol Rally version of the host
     os TEXT NOT NULL, -- Operating system of the host
     connected_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, -- Time when connected
     disconnected_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, -- Time when disconnected (saved when disconnected)

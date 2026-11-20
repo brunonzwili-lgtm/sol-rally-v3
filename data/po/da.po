@@ -1,6 +1,6 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the supertuxkart package.
+# This file is distributed under the same license as the solrally package.
 # 
 # Translators:
 # Benau, 2018
@@ -11,12 +11,12 @@
 # Søren Dyhr <siadyhr@gmail.com>, 2015-2016
 msgid ""
 msgstr ""
-"Project-Id-Version: SuperTuxKart\n"
+"Project-Id-Version: Sol Rally\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-06-16 01:41+0800\n"
 "PO-Revision-Date: 2015-02-15 01:58+0000\n"
 "Last-Translator: Lars Lyngby <larslyngby@hotmail.com>, 2019-2023\n"
-"Language-Team: Danish (http://app.transifex.com/supertuxkart/supertuxkart/language/da/)\n"
+"Language-Team: Danish (http://app.transifex.com/solrally/solrally/language/da/)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -32,8 +32,8 @@ msgid "Game data extraction error"
 msgstr "Fejl ved udpakning af spildata"
 
 #. I18N: In Android UI, po_extract_error_msg
-msgid "Check remaining device space or reinstall SuperTuxKart."
-msgstr "Tjek tilbageværende plads på enhed eller geninstaller SuperTuxKart."
+msgid "Check remaining device space or reinstall Sol Rally."
+msgstr "Tjek tilbageværende plads på enhed eller geninstaller Sol Rally."
 
 #. I18N: In Android UI, po_quit
 #. I18N: ./data/gui/screens/main_menu.stkgui
@@ -824,7 +824,7 @@ msgstr "Spiltilstand"
 #. I18N: Multiplayer game mode
 #. I18N: Game mode
 #: src/network/server_config.cpp:265 src/race/race_manager.cpp:1282
-#: supertuxkart.appdata.xml:33
+#: solrally.appdata.xml:33
 msgid "Normal Race"
 msgstr "Normalt løb"
 
@@ -845,7 +845,7 @@ msgstr "Tidskørsel"
 #. I18N: Multiplayer game mode
 #. I18N: ./data/gui/screens/online/create_server.stkgui
 #. I18N: Multiplayer game mode
-#: src/states_screens/race_setup_screen.cpp:113 supertuxkart.appdata.xml:37
+#: src/states_screens/race_setup_screen.cpp:113 solrally.appdata.xml:37
 msgid "Battle"
 msgstr "Kamp"
 
@@ -855,7 +855,7 @@ msgstr "Kamp"
 #. I18N: Multiplayer game mode
 #. I18N: Game mode
 #: src/network/server_config.cpp:269 src/race/race_manager.cpp:1298
-#: supertuxkart.appdata.xml:41
+#: solrally.appdata.xml:41
 msgid "Soccer"
 msgstr "Fodbold"
 
@@ -999,8 +999,8 @@ msgid "Continue"
 msgstr "Fortsæt"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
-msgid "SuperTuxKart Addons"
-msgstr "SuperTuxKart-udvidelser"
+msgid "Sol Rally Addons"
+msgstr "Sol Rally-udvidelser"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
 #. I18N: In addons screen, in the filtering bar, to enable a filter that will
@@ -1291,8 +1291,8 @@ msgstr "Gem grandprix"
 #. I18N: ./data/gui/screens/help5.stkgui
 #. I18N: ./data/gui/screens/help6.stkgui
 #. I18N: ./data/gui/screens/help7.stkgui
-msgid "SuperTuxKart Help"
-msgstr "Hjælp til SuperTuxKart"
+msgid "Sol Rally Help"
+msgstr "Hjælp til Sol Rally"
 
 #. I18N: ./data/gui/screens/help1.stkgui
 #. I18N: Tab in help menu
@@ -1451,8 +1451,8 @@ msgid "* Current key bindings can be seen/changed in the Options menu"
 msgstr "* Nuværende tastebindinger kan ses/ændres i indstillingsmenuen"
 
 #. I18N: ./data/gui/screens/help2.stkgui
-msgid "SuperTuxKart features several game modes:"
-msgstr "SuperTuxKart har flere spiltilstande:"
+msgid "Sol Rally features several game modes:"
+msgstr "Sol Rally har flere spiltilstande:"
 
 #. I18N: ./data/gui/screens/help2.stkgui
 #. I18N: In the help menu
@@ -1672,8 +1672,8 @@ msgstr "Hvis du følger en anden kart tæt på i nogle få sekunder, så får du
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
-msgid "SuperTuxKart can be played in multiplayer mode online...:"
-msgstr "SuperTuxKart kan spilles online i flere spillere-tilstand ...:"
+msgid "Sol Rally can be played in multiplayer mode online...:"
+msgstr "Sol Rally kan spilles online i flere spillere-tilstand ...:"
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
@@ -2001,8 +2001,8 @@ msgstr "Nulstil adgangskode"
 msgid ""
 "You can play without creating an online account by selecting an offline "
 "account. Though then you can not connect to friends, vote for addons etc. "
-"Please read our privacy statement at https://privacy.supertuxkart.net"
-msgstr "Du kan spille uden en online konto ved at vælge offlinekonto. Men så kan du ikke forbinde dig til venner, stemme for udvidelser osv. Læs venligst vores privatlivserklæring på https://privacy.supertuxkart.net"
+"Please read our privacy statement at https://privacy.solrally.net"
+msgstr "Du kan spille uden en online konto ved at vælge offlinekonto. Men så kan du ikke forbinde dig til venner, stemme for udvidelser osv. Læs venligst vores privatlivserklæring på https://privacy.solrally.net"
 
 #. I18N: ./data/gui/screens/online/server_selection.stkgui
 #: src/states_screens/online/server_selection.cpp:580
@@ -2031,8 +2031,8 @@ msgstr "Brugersøgning"
 #. I18N: ./data/gui/screens/options_ui.stkgui
 #. I18N: ./data/gui/screens/options_video.stkgui
 #. I18N: ./data/gui/screens/user_screen_tab.stkgui
-msgid "SuperTuxKart Options"
-msgstr "SuperTuxKart-indstillinger"
+msgid "Sol Rally Options"
+msgstr "Sol Rally-indstillinger"
 
 #. I18N: ./data/gui/screens/options_audio.stkgui
 #. I18N: Section in the settings menu
@@ -2454,8 +2454,8 @@ msgstr "I enkeltspiller kan du se og udfordre optagede tidskørsler."
 
 #. I18N: ./data/tips.xml
 msgid ""
-"You can visit https://supertuxkart.net/ for more information about the game."
-msgstr "Du kan besøge https://supertuxkart.net/ for mere information om spillet."
+"You can visit https://solrally.invalid/ for more information about the game."
+msgstr "Du kan besøge https://solrally.invalid/ for mere information om spillet."
 
 #. I18N: ./data/tips.xml
 msgid "Short nitro boosts are more efficient."
@@ -2791,8 +2791,8 @@ msgid "Completed achievement \"%s\"."
 msgstr "Gennemførte præstation \"%s\"."
 
 #: src/addons/addons_manager.cpp:111 src/addons/news_manager.cpp:343
-msgid "Failed to connect to the SuperTuxKart add-ons server."
-msgstr "Kunne ikke oprette forbindelse til SuperTuxKart-udvidelsesserveren."
+msgid "Failed to connect to the Sol Rally add-ons server."
+msgstr "Kunne ikke oprette forbindelse til Sol Rally-udvidelsesserveren."
 
 #: src/addons/news_manager.cpp:180
 #, c-format
@@ -3570,15 +3570,15 @@ msgstr "%s har lavt batteriniveau."
 #: src/input/wiimote_manager.cpp:379
 msgid ""
 "Connect your wiimote to the Bluetooth manager, then click on Ok. Detailed "
-"instructions at https://supertuxkart.net/Wiimote"
-msgstr "Forbind din wiimote med Bluetooth-manageren og klik på OK. Detaljerede instruktioner findes på https://supertuxkart.net/Wiimote"
+"instructions at https://solrally.invalid/Wiimote"
+msgstr "Forbind din wiimote med Bluetooth-manageren og klik på OK. Detaljerede instruktioner findes på https://solrally.invalid/Wiimote"
 
 #: src/input/wiimote_manager.cpp:382
 msgid ""
 "Press the buttons 1+2 simultaneously on your wiimote to put it in discovery "
 "mode, then click on Ok. Detailed instructions at "
-"https://supertuxkart.net/Wiimote"
-msgstr "Tryk på knapperne 1+2 samtidigt på din wiimote for at sætte den i opdagelsestilstand og klik herefter på OK. Detaljerede instruktioner findes på https://supertuxkart.net/Wiimote"
+"https://solrally.invalid/Wiimote"
+msgstr "Tryk på knapperne 1+2 samtidigt på din wiimote for at sætte den i opdagelsestilstand og klik herefter på OK. Detaljerede instruktioner findes på https://solrally.invalid/Wiimote"
 
 #: src/input/wiimote_manager.cpp:405
 #, c-format
@@ -3632,12 +3632,12 @@ msgstr "%s forlod spillet."
 
 #: src/main.cpp:2034
 msgid ""
-"SuperTuxKart may connect to a server to download add-ons and notify you of "
-"updates. Please read our privacy policy at https://supertuxkart.net/Privacy."
+"Sol Rally may connect to a server to download add-ons and notify you of "
+"updates. Please read our privacy policy at https://solrally.invalid/Privacy."
 " Would you like this feature to be enabled? (To change this setting at a "
 "later time, go to options, select tab 'General', and edit \"Connect to the "
 "Internet\")."
-msgstr "SuperTuxKart kan åbne en forbindelse til en server for at downloade tilføjelser og give dig besked om opdateringer. Læs venligst vores privatlivspolitik på https://supertuxkart.net/Privacy. Skal funktionaliteten aktiveres? (gå til fanebladet 'Generelt' og rediger \"Opret forbindelse til internettet\" for at ændre det senere)."
+msgstr "Sol Rally kan åbne en forbindelse til en server for at downloade tilføjelser og give dig besked om opdateringer. Læs venligst vores privatlivspolitik på https://solrally.invalid/Privacy. Skal funktionaliteten aktiveres? (gå til fanebladet 'Generelt' og rediger \"Opret forbindelse til internettet\" for at ændre det senere)."
 
 #: src/main.cpp:2386
 msgid "Your screen resolution is too low to run STK."
@@ -3652,9 +3652,9 @@ msgstr "Din driverversion er for gammel. Installer venligst de seneste videodriv
 #, c-format
 msgid ""
 "Your graphics driver appears to be very old. Please check if an update is "
-"available. SuperTuxKart recommends a driver supporting %s or better. The "
+"available. Sol Rally recommends a driver supporting %s or better. The "
 "game will likely still run, but in a reduced-graphics mode."
-msgstr "Din grafikkortdriver ser ud til at være meget gammel. Tjek venligst om der findes en opdatering. SuperTuxKart anbefaler en driver, som understøtter %s eller bedre. Spillet kan sandsynligvis køre - men med en dårligere grafiktilstand."
+msgstr "Din grafikkortdriver ser ud til at være meget gammel. Tjek venligst om der findes en opdatering. Sol Rally anbefaler en driver, som understøtter %s eller bedre. Spillet kan sandsynligvis køre - men med en dårligere grafiktilstand."
 
 #: src/main_loop.cpp:480 src/network/protocols/client_lobby.cpp:128
 msgid "Server connection timed out."
@@ -4126,9 +4126,9 @@ msgstr "Vent venligst mens udvidelserne opdateres"
 #: src/states_screens/main_menu_screen.cpp:631
 msgid ""
 "Sorry, an error occurred while contacting the add-ons website. Make sure you"
-" are connected to the Internet and that SuperTuxKart is not blocked by a "
+" are connected to the Internet and that Sol Rally is not blocked by a "
 "firewall"
-msgstr "Beklager, der opstod en fejl i forsøget på at kontakte webstedet med udvidelser. Sørg for, at du har forbindelse til internettet, og at SuperTuxKart ikke blokeres af en firewall"
+msgstr "Beklager, der opstod en fejl i forsøget på at kontakte webstedet med udvidelser. Sørg for, at du har forbindelse til internettet, og at Sol Rally ikke blokeres af en firewall"
 
 #: src/states_screens/arenas_screen.cpp:278
 #: src/states_screens/arenas_screen.cpp:330
@@ -4716,17 +4716,17 @@ msgstr "Høj"
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:108
 msgid ""
-"SuperTuxKart will download full assets (including high quality textures and "
+"Sol Rally will download full assets (including high quality textures and "
 "music) for better gaming experience, this will use your mobile data if you "
 "don't have a wifi connection."
-msgstr "SuperTuxKart downloader alle spilmaterialer (herunder højkvalitets strukturer og musik) for en bedre spiloplevelse. Mobildataforbindelsen vil blive brugt, hvis du ikke har wifi-forbindelse."
+msgstr "Sol Rally downloader alle spilmaterialer (herunder højkvalitets strukturer og musik) for en bedre spiloplevelse. Mobildataforbindelsen vil blive brugt, hvis du ikke har wifi-forbindelse."
 
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:116
 msgid ""
-"SuperTuxKart will download full assets (including high quality textures and "
+"Sol Rally will download full assets (including high quality textures and "
 "music) for better gaming experience."
-msgstr "SuperTuxKart downloader alle spilmaterialer (højkvalitets strukturer og musik) for en bedre spiloplevelse."
+msgstr "Sol Rally downloader alle spilmaterialer (højkvalitets strukturer og musik) for en bedre spiloplevelse."
 
 #: src/states_screens/dialogs/enter_address_dialog.cpp:42
 msgid ""
@@ -4970,11 +4970,11 @@ msgstr "Brugernavn og/eller e-mailadresse er ugyldig."
 #: src/states_screens/dialogs/registration_dialog.cpp:42
 #, c-format
 msgid ""
-"Please read the terms and conditions for SuperTuxKart at '%s'. You must "
+"Please read the terms and conditions for Sol Rally at '%s'. You must "
 "agree to these terms in order to register an account for STK. If you have "
 "any questions or comments regarding these terms, one of the members of the "
 "development team would gladly assist you."
-msgstr "Læs venligst vilkår og betingelser for SuperTuxKart på '%s'. Du skal acceptere vilkårene for at oprette en konto for STK. Hvis du har spørgsmål eller kommentarer angående vilkårene, hjælper et af udviklingsholdets medlemmer dig med glæde."
+msgstr "Læs venligst vilkår og betingelser for Sol Rally på '%s'. Du skal acceptere vilkårene for at oprette en konto for STK. Hvis du har spørgsmål eller kommentarer angående vilkårene, hjælper et af udviklingsholdets medlemmer dig med glæde."
 
 #. I18N: In the Select challenge dialog
 #: src/states_screens/dialogs/select_challenge.cpp:60
@@ -6410,25 +6410,25 @@ msgstr "Du er nu klar til at køre løb. Held og lykke!"
 
 #. I18N: Generic name in desktop file entry, summary in AppData and short
 #. description in Google Play
-#: supertuxkart.desktop:4 supertuxkart.appdata.xml:6
+#: solrally.desktop:4 solrally.appdata.xml:6
 msgid "A 3D open-source kart racing game"
 msgstr "Et 3D-kartracerspil i open source"
 
 #. I18N: Keywords in desktop entry, translators please keep it separated with
 #. semicolons
-#: supertuxkart.desktop:11
+#: solrally.desktop:11
 msgid "tux;game;race;"
 msgstr "tux;spil;racerløb;"
 
-#: supertuxkart.appdata.xml:8
+#: solrally.appdata.xml:8
 msgid ""
-"Karts. Nitro. Action! SuperTuxKart is a 3D open-source arcade racer with a "
+"Karts. Nitro. Action! Sol Rally is a 3D open-source arcade racer with a "
 "variety of characters, tracks, and modes to play. Our aim is to create a "
 "game that is more fun than realistic, and provide an enjoyable experience "
 "for all ages."
-msgstr "Karts. nitro. action! SuperTuxKart er en 3D-arkaderacer i open source med et udvalg af karakterer, spor og tilstande som kan spilles. Vores mål er at skabe et spil som er mere sjovt end det er realistisk og give alle aldersgrupper en god oplevelse."
+msgstr "Karts. nitro. action! Sol Rally er en 3D-arkaderacer i open source med et udvalg af karakterer, spor og tilstande som kan spilles. Vores mål er at skabe et spil som er mere sjovt end det er realistisk og give alle aldersgrupper en god oplevelse."
 
-#: supertuxkart.appdata.xml:11
+#: solrally.appdata.xml:11
 msgid ""
 "We have several tracks with various themes for players to enjoy, from "
 "driving underwater, rural farmlands, jungles or even in space! Try your best"
@@ -6437,7 +6437,7 @@ msgid ""
 "your opponents."
 msgstr "Vi har baner med diverse temaer, som spillere kan fornøje sig med fra kørsel under vandet, landbrug, jungler og endda i rummet! Gør dit bedste, mens du undviger andre karts, der overhaler dig, men spis ikke bananerne! Pas på bowlingkugler, svuppere, tyggegummi og kager som kastes af dine modstandere."
 
-#: supertuxkart.appdata.xml:14
+#: solrally.appdata.xml:14
 msgid ""
 "You can do a single race against other karts, compete in one of several "
 "Grand Prix, try to beat the high score in time trials on your own, play "
@@ -6446,27 +6446,27 @@ msgid ""
 "your racing skills!"
 msgstr "Du kan tage et enkelt race mod andre karts, dyste i en af mange grandprixer, prøve at slå highscore i tidskørsel på egen hånd, spille i kamptilstand mod computeren eller dine venner og mere! For en større udfordring kan du tilslutte dig online, møde og bevise dine køreevner med og for spillere fra hele verden!"
 
-#: supertuxkart.appdata.xml:17
+#: solrally.appdata.xml:17
 msgid "This game has no ads."
 msgstr "Spillet har ingen reklamer."
 
-#: supertuxkart.appdata.xml:20
+#: solrally.appdata.xml:20
 msgid ""
-"This is an unstable version of SuperTuxKart that contains latest "
+"This is an unstable version of Sol Rally that contains latest "
 "improvements. It is released mainly for testing, to make stable STK as good "
 "as possible."
-msgstr "Dette er den ustabile version af SuperTuxKart som indeholder de seneste forbedringer. Den udgives primært til testning, for at gøre den stabile STK så god som muligt."
+msgstr "Dette er den ustabile version af Sol Rally som indeholder de seneste forbedringer. Den udgives primært til testning, for at gøre den stabile STK så god som muligt."
 
-#: supertuxkart.appdata.xml:23
+#: solrally.appdata.xml:23
 msgid ""
 "This version can be installed in parallel with the stable version on the "
 "device."
 msgstr "Denne version kan installeres på enheden, parallelt med den stabile version."
 
-#: supertuxkart.appdata.xml:26
+#: solrally.appdata.xml:26
 msgid "If you need more stability, consider using the stable version: %s"
 msgstr "Hvis du har brug for mere stabilitet, så overvej at bruge den stabile version: %s"
 
-#: supertuxkart.appdata.xml:44
-msgid "SuperTuxKart Team"
-msgstr "SuperTuxKart-teamet"
+#: solrally.appdata.xml:44
+msgid "Sol Rally Team"
+msgstr "Sol Rally-teamet"

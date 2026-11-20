@@ -54,15 +54,10 @@
 
                 <spacer height="4%" width="20"/>
 
-                <label id="wallet_hint" width="100%" height="fit" text_align="center" word_wrap="true" text="Connect your wallet to continue."/>
 
                 <spacer height="6%" width="20"/>
 
-                <div width="100%" height="fit" layout="horizontal-row" align="center">
-                    <spacer proportion="1"/>
-                    <button id="connect_wallet" width="fit" text="Connect Wallet"/>
-                    <spacer proportion="1"/>
-                </div>
+
 
                 <spacer height="2%" width="20"/>
 

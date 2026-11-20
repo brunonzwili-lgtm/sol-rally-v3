@@ -6,26 +6,24 @@
     <spreading angle="3"           />
     
     <velocity  x="-0.005"
-               y="-0.01"
+               y="-0.04"
                z="-0.005"             />
     
-    <material  file="snowflake.png" clampu="Y" clampv="Y" />
+    <material  file="txhash_green.png" clampu="Y" clampv="Y" />
     
     <!-- Amount of particles emitted per second -->
-    <rate      min="1000"
-               max="1000"           />
+    <rate      min="150"
+               max="300"          />
     
     <!-- Minimal and maximal lifetime of a particle, in milliseconds. -->
-    <lifetime  min="8500"
-               max="9500"          />
+    <lifetime  min="8000"
+               max="10000"         />
     
     <!-- Size of the particles -->
-    <size      min="0.10"
-               max="0.30"          />
+    <size      min="0.90"
+               max="1.60"          />
     
     <color     min="255 255 255"
                max="255 255 255"   />
-
-    <wind      flips="Y"           />
 
 </particles>

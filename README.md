@@ -319,13 +319,13 @@ module from a CDN to match the existing no-bundler approach.
 ║                  │ Emscripten loader  (stk20.js, 368 KB)                                  │ ║
 ║                  │ PThread pool · Module.FS (MEMFS) · mainLoop                            │ ║
 ║                  │ SOCKFS / WS stubs · GL / EGL / AL shims                                │ ║
-║                  │ locateFile → supertuxkart.wasm?v=<version>                             │ ║
+║                  │ locateFile → solrally.wasm?v=<version>                             │ ║
 ║                  └────────────────────────────────────────────────────────────────────────┐ ║
 ║                                                                                             ║
 ║                  │ instantiate (15,284,722 bytes)                                           ║
 ║                  ▼                                                                          ║
 ║                  ┌────────────────────────────────────────────────────────────────────────┐ ║
-║                  │ supertuxkart.wasm   (15.3 MB)                                          │ ║
+║                  │ solrally.wasm   (15.3 MB)                                          │ ║
 ║                  │ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌──────────────┐          │ ║
 ║                  │ │ game loop  │ │ Irrlicht   │ │ physics /  │ │ SDL2 input,  │          │ ║
 ║                  │ │ + mainloop │ │ GL (GLES2) │ │ collision  │ │ OpenAL audio  │         │ ║
@@ -350,7 +350,7 @@ module from a CDN to match the existing no-bundler approach.
 ║                  │ stk_db / stk_store            (Vercel / GitHub Pages)                  │ ║
 ║                  │   /version       → 21          /game/data_low.tar.gz.manifest          │ ║
 ║                  │   data_low.tar.gz → chunks    /game/data_low.tar.gz.00..04             │ ║
-║                  │   data_mid.tar.gz → chunks    /game/supertuxkart.wasm                  │ ║
+║                  │   data_mid.tar.gz → chunks    /game/solrally.wasm                  │ ║
 ║                  │   data_high.tar.gz→ chunks    /images/karts, /images/tracks            │ ║
 ║                  └────────────────────────────────────────────────────────────────────────┐ ║
 ╚═════════════════════════════════════════════════════════════════════════════════════════════╗
@@ -386,17 +386,17 @@ module from a CDN to match the existing no-bundler approach.
                           -DCMAKE_PREFIX_PATH=wasm/prefix
   ├───────────────────────────────────────────────────────────────────────┤
    ┌────────────────────────────────────────────────────────────────────┐
-   │ bin/supertuxkart.js    (367 KB)                                    │
-   │ bin/supertuxkart.wasm  (15.3 MB)                                   │
+   │ bin/solrally.js    (367 KB)                                    │
+   │ bin/solrally.wasm  (15.3 MB)                                   │
    └────────────────────────────────────────────────────────────────────┘
   ├───────────────────────────────────────────────────────────────────────┤
      wasm/build.sh:  cp ./bin/*  →  wasm/web/game/
      wasm/patch_js.py + fragments/  →  patched loader
   ├───────────────────────────────────────────────────────────────────────┤
    ┌─ wasm/web/game/ ───────────────────────────────────────────────────┐
-   │ supertuxkart.wasm?v=21   loaded by the page                        │
+   │ solrally.wasm?v=21   loaded by the page                        │
    │ stk20.js                   loader named in index.html              │
-   │ supertuxkart.js            raw build output                        │
+   │ solrally.js            raw build output                        │
    │                                                                    │
    │ data_low.tar.gz.{manifest,00..04}                                  │
    │ data_low/                  3,695 extracted files                   │
@@ -509,7 +509,7 @@ Three independent layers, because each failure mode is silent:
 | Layer | Mechanism | Prevents |
 | --- | --- | --- |
 | Manifest | `?t=<Date.now()>` + `cache: "no-store"` | A CDN-cached manifest from a previous `pack_assets` run declaring the wrong byte count |
-| WASM binary | `Module.locateFile` appends `?v=<data_version>` | A stale `supertuxkart.wasm` paired with a new `stk20.js`, which aborts with `No EM_ASM constant found at address ...` |
+| WASM binary | `Module.locateFile` appends `?v=<data_version>` | A stale `solrally.wasm` paired with a new `solrally.js`, which aborts with `No EM_ASM constant found at address ...` |
 | IndexedDB | `/version` key vs. `data_version` | Reusing a previous pack's decompressed assets |
 
 ---
@@ -1022,7 +1022,7 @@ build at deploy time. It also defines the cache policy:
 
 | Path pattern | `Cache-Control` | Reason |
 | --- | --- | --- |
-| `/game/supertuxkart.{js,wasm}` | `no-store, no-cache, must-revalidate` | A stale binary paired with a new loader aborts |
+| `/game/solrally.{js,wasm}` | `no-store, no-cache, must-revalidate` | A stale binary paired with a new loader aborts |
 | `/game/data_*.tar.gz.manifest` | `no-store, no-cache, must-revalidate` | Manifest must match the current chunks |
 | `/game/data_*` | `public, max-age=3600, must-revalidate` | Chunks are content-stable within a pack |
 | `/*.{html,json,js}` | `no-store, no-cache, must-revalidate` | Shell and loader must never be stale |
@@ -1032,9 +1032,9 @@ double-fork and `setsid` before invoking `vercel deploy --prod --yes --archive=t
 because the ~390 MB upload outlasts any shell timeout. Logs go to
 `/tmp/vercel_deploy.log`.
 
-Note: `wasm/web/index.html` loads `/game/stk20.js`, while `wasm/build.sh` produces
-`supertuxkart.js` and `wasm/patch_js.py` patches `supertuxkart.js`. `stk20.js` and
-`stk20.wasm` are manually-placed versioned copies. This works, but the relationship
+Note: `wasm/web/index.html` loads `/game/solrally.js`; `wasm/build.sh` produces the
+loader and `wasm/patch_js.py` patches it in place. `stk20.wasm` is a leftover
+unused copy kept for reference. This works, but the relationship
 between the build output and what the page loads is implicit and undocumented in the
 scripts. See [Known Limitations](#known-limitations).
 
@@ -1143,10 +1143,9 @@ sol-rally-v3/
 │       ├── images/karts/         4 kart thumbnails (landing page only)
 │       ├── images/tracks/        Track hero image
 │       └── game/                 ~616 MB
-│           ├── stk20.js          ← loader actually loaded by index.html
+│           ├── solrally.js       ← loader actually loaded by index.html
 │           ├── stk20.wasm        (unused — see Known Limitations)
-│           ├── supertuxkart.wasm ← 15.3 MB, loaded with ?v=<data_version>
-│           ├── supertuxkart.js
+│           ├── solrally.wasm ← 15.3 MB, loaded with ?v=<data_version>
 │           ├── data_low.tar.gz.{manifest,00..04}
 │           └── data_low/         3,695 extracted files (tracked)
 ├── sol-rally-program/            legacy Solana escrow, unused on this branch
@@ -1218,8 +1217,8 @@ sol-rally-v3/
 - `programs/sol-rally-program/` is an `anchor init` scaffold that should be deleted. It
   duplicates the program ID and is the target of the only committed test.
 - No test covers `sol_rally`. The test suite as written proves the scaffold works.
-- `wasm/web/game/stk20.wasm` is dead weight — `stk20.js` loads
-  `supertuxkart.wasm?v=<data_version>`. `stk20.wasm` is 15,287,498 bytes and never
+- `wasm/web/game/stk20.wasm` is dead weight — `solrally.js` loads
+  `solrally.wasm?v=<data_version>`. `stk20.wasm` is 15,287,498 bytes and never
   fetched.
 - `.vercelignore` lists `solrally-program`; the directory is `sol-rally-program`.
 - The landing page advertises four features that do not exist.
@@ -1300,8 +1299,8 @@ cannot succeed with a 616 MB artifact.
 - The four upstream STK CI workflows (`linux.yml`, `apple.yml`, `windows.yml`,
   `switch.yml`) trigger on `master`. This repository's default branch is `main`, so
   **none of them run**.
-- `index.html` loads `stk20.js`, but the build produces `supertuxkart.js`. The
-  relationship is maintained by hand and is not expressed in any script.
+- `index.html` loads `solrally.js`, which is the patched build output. The
+  rename from the upstream loader name is applied in `wasm/build.sh`.
 - `wasm/web/game/stk20.wasm` (15.3 MB) is committed and never loaded.
 
 **Arkiv**

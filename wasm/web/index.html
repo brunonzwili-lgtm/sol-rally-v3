@@ -2,11 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 
-<title>Neon Rally</title>
+<title>Sol Rally</title>
 <link rel="icon" type="image/png" href="/solrally_64.png">
-<script src="/db.js?v=55"></script>
+<script src="/neon-config.js"></script>
+<script src="/db.js?v=98"></script>
 <script>
   var Module = {
     canvas: "canvas",
@@ -16,8 +17,15 @@
     }
   };
 </script>
-<script src="/game/supertuxkart.js?v=52"></script>
-    <script src="script.js?v=56" type="module" defer></script>
+<script>
+// The compiled runtime reads a legacy DATADIR key; keep it and expose a
+// Sol Rally alias so app code never has to spell the old name.
+var Module = Module || {};
+Module.SUPERTUXKART_DATADIR = '/data';
+Module.SOLRALLY_DATADIR = '/data';
+</script>
+<script src="/game/solrally.js?v=98"></script>
+    <script src="script.js?v=98" type="module" defer></script>
 
     <style>
       :root {
@@ -40,12 +48,18 @@
       }
       body {
         background-color: var(--black);
-        background-image:
-          linear-gradient(45deg, var(--orange) 25%, transparent 25%, transparent 75%, var(--orange) 75%),
-          linear-gradient(45deg, var(--orange) 25%, transparent 25%, transparent 75%, var(--orange) 75%);
-        background-size: 64px 64px;
-        background-position: 0 0, 32px 32px;
         color: var(--text);
+      }
+      #bg_video {
+        position: fixed;
+        top: 0px;
+        left: 0px;
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        z-index: 0;
+        pointer-events: none;
+        background-color: var(--black);
       }
       p, label, select {
         font-size: 12px;
@@ -60,206 +74,202 @@
         width: 100vw;
         height: 100vh;
       }
-      #info_container {
+      #landing_stack {
         position: absolute;
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        width: min(1060px, 94vw);
-        max-height: 94vh;
-        overflow-y: auto;
-        z-index: 2;
-        background-color: var(--panel);
-        color: var(--text);
-        border: 2px solid var(--orange);
-        border-radius: 16px;
-        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
-      }
-      #header_bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 14px 22px;
-        border-bottom: 1px solid var(--line);
-      }
-      #brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      #brand img {
-        width: 64px;
-        height: 64px;
-      }
-      #brand h1 {
-        margin: 0px;
-        font-size: 24px;
-        font-style: italic;
-        font-weight: 900;
-        letter-spacing: 1px;
-        color: #ffffff;
-      }
-      #brand h1 span {
-        color: var(--orange);
-      }
-      #net_pill {
-        font-size: 11px;
-        font-weight: bold;
-        letter-spacing: 1.5px;
-        color: var(--orange);
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-        padding: 6px 14px;
-        white-space: nowrap;
-      }
-      #hero {
-        display: flex;
-        gap: 0;
-        align-items: stretch;
-      }
-      #hero_copy {
-        flex: 1 1 55%;
-        padding: 22px 26px;
-      }
-      #hero_copy h2 {
-        margin: 0 0 6px 0;
-        font-size: 44px;
-        line-height: 1;
-        font-style: italic;
-        font-weight: 900;
-        letter-spacing: 1px;
-      }
-      #hero_copy h2 span {
-        color: var(--orange);
-      }
-      #tagline {
-        margin: 0 0 14px 0;
-        font-size: 14px;
-        color: var(--muted);
-      }
-      #tagline strong {
-        color: #ffffff;
-      }
-      #stripe {
-        height: 4px;
-        width: 120px;
-        margin: 0 0 14px 0;
-        background: repeating-linear-gradient(-55deg, var(--orange) 0 12px, transparent 12px 20px);
-      }
-      #features {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin: 0 0 6px 0;
-      }
-      .feat {
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-        background-color: var(--surface);
-        border: 1px solid var(--line);
-        border-left: 4px solid var(--orange);
-        border-radius: 8px;
-        padding: 10px 12px;
-      }
-      .feat .ic {
-        font-size: 20px;
-        line-height: 1;
-      }
-      .feat b {
-        display: block;
-        font-size: 13px;
-        margin-bottom: 2px;
-      }
-      .feat small {
-        font-size: 11px;
-        color: var(--muted);
-      }
-      .soon {
-        display: inline-block;
-        font-size: 10px;
-        font-weight: bold;
-        letter-spacing: 1px;
-        color: var(--black);
-        background-color: var(--orange);
-        border-radius: 4px;
-        padding: 1px 6px;
-        margin-left: 6px;
-        vertical-align: 1px;
-      }
-      #karts_row {
-        display: flex;
-        gap: 14px;
-        align-items: center;
-        margin: 12px 0 4px 0;
-      }
-      .kart {
+        width: min(1500px, 96vw);
+        max-height: 96vh;
         display: flex;
         flex-direction: column;
+        gap: 8px;
+        z-index: 2;
+      }
+      #top_pill {
+        display: flex;
+        flex: 0 0 auto;
+        width: 100%;
+        height: 68px;
+        padding: 2px;
+        background-color: var(--orange);
+        border-radius: 999px;
+      }
+      #top_pill_inner {
+        display: flex;
         align-items: center;
-        gap: 2px;
+        gap: 12px;
+        flex: 1 1 auto;
+        padding: 4px 32px 4px 10px;
+        background-color: rgba(14, 14, 14, 0.96);
+        border-radius: 999px;
       }
-      .kart img {
-        width: 52px;
-        height: 52px;
-        border-radius: 10px;
-        border: 2px solid var(--line);
-        background-color: var(--surface);
-      }
-      .kart small {
-        font-size: 10px;
-        color: var(--muted);
-      }
-      #hero_art {
-        flex: 1 1 45%;
-        min-height: 320px;
-        background-color: var(--surface);
-        border-left: 4px solid var(--orange);
-        clip-path: polygon(36px 0, 100% 0, 100% 100%, 0 100%, 0 36px);
+      #pill_logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
         overflow: hidden;
+        background-color: var(--surface);
       }
-      #hero_art img {
+      #pill_logo img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
+      }
+      #pill_content {
+        display: flex;
+        align-items: center;
+        justify-content: space-evenly;
+        gap: 16px;
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        padding-right: 16px;
+      }
+      .nav_item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ffffff;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        white-space: nowrap;
+      }
+      .nav_item img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        filter: brightness(0) invert(1);
+      }
+      #content_row {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 4px;
+        width: 100%;
+        flex: 0 0 auto;
+      }
+      #left_col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 0 0 auto;
+      }
+      #right_image {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: stretch;
+      }
+      #right_image img {
         display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: right center;
+      }
+      #mid_image {
+        align-self: flex-start;
+        flex: 0 0 auto;
+        width: 720px;
+        max-width: 100%;
+        margin-bottom: 10px;
+      }
+      #mid_image img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #info_pills {
+        align-self: flex-start;
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        width: 420px;
+        max-width: 60%;
+      }
+      .info_pill {
+        width: 100%;
+        height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: rgba(14, 14, 14, 0.9);
+        border: 2px solid var(--orange);
+        border-radius: 999px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+      }
+      .info_pill span {
+        color: var(--text);
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-align: center;
+      }
+      #info_container {
+        position: relative;
+        width: 560px;
+        max-width: 80%;
+        align-self: center;
+        min-height: 0;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 16px;
+        background-color: rgba(14, 14, 14, 0.9);
+        color: var(--text);
+        border: 2px solid var(--orange);
+        border-radius: 999px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       }
       #controls {
         display: flex;
         align-items: center;
-        gap: 14px;
+        justify-content: center;
+        gap: 16px;
         flex-wrap: wrap;
-        padding: 16px 26px 20px 26px;
-        border-top: 1px solid var(--line);
       }
       #quality_wrap {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
+        padding: 6px 14px;
+        background-color: var(--surface);
+        border: 1px solid var(--orange);
+        border-radius: 999px;
       }
       #quality_wrap label {
         color: var(--muted);
+        margin: 0;
+        white-space: nowrap;
       }
       #quality_select {
-        background-color: var(--surface);
+        background-color: transparent;
         color: var(--text);
-        border: 1px solid var(--orange);
-        border-radius: 8px;
-        padding: 8px 10px;
+        border: none;
+        border-radius: 999px;
+        padding: 4px 6px;
+        margin: 0;
         font-size: 13px;
       }
       #status_bar {
         display: flex;
         align-items: center;
         gap: 10px;
-        flex: 1 1 auto;
+        flex: 0 0 auto;
       }
       #start_button {
         border: none;
         outline: none;
         padding: 12px 26px;
-        border-radius: 10px;
+        border-radius: 999px;
         background-color: var(--orange);
         color: var(--black);
         font-weight: 900;
@@ -267,78 +277,267 @@
         font-size: 16px;
         letter-spacing: 1px;
         cursor: pointer;
+        white-space: nowrap;
       }
       #start_button:disabled {
         opacity: 0.45;
         cursor: default;
       }
       #status_text {
-        color: var(--muted);
+        position: absolute;
+        top: calc(100% + 10px);
+        left: 0;
+        width: 100%;
+        margin: 0;
+        text-align: center;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+        pointer-events: none;
+      }
+      #reset_button {
+        display: none;
       }
       @media (max-width: 760px) {
-        #hero {
+        /* Phone layout: the landing screen scrolls so Start Game is always
+           reachable, instead of being clipped by the fixed-height body. */
+        #landing_stack {
+          top: 0px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 100vw;
+          max-width: 100vw;
+          height: 100vh;
+          height: 100dvh;
+          max-height: none;
+          padding: 10px 12px 28px;
+          gap: 10px;
+          overflow-x: hidden;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+        }
+        #top_pill {
+          height: 56px;
+          flex: 0 0 auto;
+        }
+        #pill_content {
+          gap: 8px;
+          padding-right: 8px;
+        }
+        .nav_item {
+          font-size: 0px;
+          gap: 0px;
+        }
+        .nav_item img {
+          width: 28px;
+          height: 28px;
+        }
+        #content_row {
           flex-direction: column;
+          gap: 10px;
         }
-        #hero_art {
-          min-height: 180px;
-          border-left: none;
-          border-top: 4px solid var(--orange);
-          clip-path: none;
+        #left_col {
+          width: 100%;
         }
-        #hero_copy h2 {
-          font-size: 32px;
+        #mid_image {
+          width: 100%;
+          margin-bottom: 0px;
         }
-        #features {
-          grid-template-columns: 1fr;
+        #info_pills {
+          width: 100%;
+          max-width: none;
+          flex-direction: row;
+          gap: 8px;
         }
+        .info_pill {
+          flex: 1 1 0;
+          height: 52px;
+        }
+        .info_pill span {
+          font-size: 15px;
+        }
+        #right_image {
+          flex: 0 0 auto;
+          height: 140px;
+          justify-content: center;
+        }
+        #right_image img {
+          object-position: center;
+        }
+        #info_container {
+          width: 100%;
+          max-width: none;
+          border-radius: 24px;
+          padding: 12px;
+          margin-bottom: 12px;
+        }
+        #controls {
+          flex-direction: column;
+          gap: 10px;
+          width: 100%;
+        }
+        #quality_wrap,
+        #status_bar {
+          width: 100%;
+          justify-content: center;
+        }
+        #start_button {
+          width: 100%;
+          min-height: 54px;
+          font-size: 18px;
+        }
+        #status_text {
+          position: static;
+          margin-top: 8px;
+        }
+      }
+
+      /* ---- On-screen touch controls (shown once the game starts) ---- */
+      #touch_controls {
+        position: fixed;
+        inset: 0px;
+        z-index: 5;
+        display: none;
+        pointer-events: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #touch_controls.enabled {
+        display: block;
+      }
+      .touch_cluster {
+        position: absolute;
+        bottom: max(18px, env(safe-area-inset-bottom));
+        display: grid;
+        gap: 8px;
+      }
+      #touch_dpad {
+        left: max(14px, env(safe-area-inset-left));
+        grid-template-columns: repeat(3, 56px);
+        grid-template-rows: repeat(3, 56px);
+      }
+      #touch_actions {
+        right: max(14px, env(safe-area-inset-right));
+        grid-template-columns: repeat(2, 64px);
+      }
+      .touch_btn {
+        pointer-events: auto;
+        touch-action: none;
+        width: 100%;
+        height: 100%;
+        padding: 0px;
+        border: 2px solid var(--orange);
+        border-radius: 14px;
+        background: rgba(10, 10, 12, 0.72);
+        color: #ffffff;
+        font: 700 12px/1 Arial, sans-serif;
+        letter-spacing: 0.5px;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .touch_btn.down {
+        background: rgba(255, 122, 26, 0.65);
+        border-color: #ffd0a0;
+      }
+      #touch_actions .touch_btn {
+        height: 56px;
+      }
+      .t-up    { grid-area: 1 / 2; }
+      .t-left  { grid-area: 2 / 1; }
+      .t-right { grid-area: 2 / 3; }
+      .t-down  { grid-area: 3 / 2; }
+      #touch_hint {
+        position: absolute;
+        top: max(12px, env(safe-area-inset-top));
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 122, 26, 0.7);
+        background: rgba(10, 10, 12, 0.7);
+        color: #ffbf85;
+        font: 700 11px/1.2 Arial, sans-serif;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      @media (max-width: 420px) {
+        #touch_dpad { transform: scale(0.82); transform-origin: bottom left; }
+        #touch_actions { transform: scale(0.82); transform-origin: bottom right; }
+        #start_button { min-height: 52px; }
+      }
+      @media (max-height: 480px) {
+        #touch_dpad { transform: scale(0.8); transform-origin: bottom left; }
+        #touch_actions { transform: scale(0.8); transform-origin: bottom right; }
       }
     </style>
   </head>
 
   <body>
+    <video id="bg_video" autoplay loop muted playsinline>
+      <source src="/rally_bg.mp4?v=68" type="video/mp4">
+    </video>
     <canvas id="canvas"></canvas>
-    <div id="info_container">
-      <div id="header_bar">
-        <div id="brand">
-          <img src="/solrally_64.png">
-          <h1>SOL <span>RALLY</span></h1>
-        </div>
-        <div id="net_pill">NEON &#215; DB</div>
+    <div id="touch_controls" aria-hidden="true">
+      <div id="touch_hint">TOUCH CONTROLS ON</div>
+      <div id="touch_dpad" class="touch_cluster">
+        <button class="touch_btn t-up"    data-key="ArrowUp"    aria-label="Accelerate">&#9650;</button>
+        <button class="touch_btn t-left"  data-key="ArrowLeft"  aria-label="Steer left">&#9664;</button>
+        <button class="touch_btn t-right" data-key="ArrowRight" aria-label="Steer right">&#9654;</button>
+        <button class="touch_btn t-down"  data-key="ArrowDown"  aria-label="Brake">&#9660;</button>
       </div>
-      <div id="hero">
-        <div id="hero_copy">
-          <h2>SOL <span>RALLY</span></h2>
-          <p id="tagline">An open source kart racing game with tamper-resistant <strong>race records</strong> and a <strong>censorship-resistant leaderboard</strong> stored on <strong>Neon</strong>.</p>
-          <div id="stripe"></div>
-          <div id="features">
-            <div class="feat"><div class="ic">&#127937;</div><div><b>4 Karts</b><small>Pick your machine before you race.</small></div></div>
-            <div class="feat"><div class="ic">&#128506;</div><div><b>5 Tracks</b><small>Sol Dunes, Orca Lagoon, Marinade Trench, Pyth Peak, Tensor Town.</small></div></div>
-            <div class="feat"><div class="ic">&#127918;</div><div><b>3 Modes</b><small>Race, Sprint and a head-to-head duel.</small></div></div>
-            <div class="feat"><div class="ic">&#127942;</div><div><b>Onchain Leaderboard</b><small>Every result written to Neon, readable by anyone.</small></div></div>
+      <div id="touch_actions" class="touch_cluster">
+        <button class="touch_btn" data-key="KeyN"      aria-label="Nitro">NITRO</button>
+        <button class="touch_btn" data-key="Space"     aria-label="Fire">FIRE</button>
+        <button class="touch_btn" data-key="KeyV"      aria-label="Drift">DRIFT</button>
+        <button class="touch_btn" data-key="Backspace" aria-label="Rescue">RESCUE</button>
+        <button class="touch_btn" data-key="Enter"     aria-label="Select">SELECT</button>
+        <button class="touch_btn" data-key="Escape"    aria-label="Pause">PAUSE</button>
+      </div>
+    </div>
+    <div id="landing_stack">
+      <div id="top_pill">
+        <div id="top_pill_inner">
+          <div id="pill_logo"><img src="/solrally_64.png"></div>
+          <div id="pill_content">
+            <div class="nav_item"><img src="/nav_home.png" alt="Home"><span>Home</span></div>
+            <div class="nav_item"><img src="/nav_modes.png" alt="Modes"><span>Modes</span></div>
+            <div class="nav_item"><img src="/nav_tracks.png" alt="Tracks"><span>Tracks</span></div>
+            <div class="nav_item"><img src="/nav_about.png" alt="About"><span>About</span></div>
           </div>
-          <div id="karts_row">
-            <div class="kart"><img src="/images/karts/validator.png"><small>Racer</small></div>
-            <div class="kart"><img src="/images/karts/bonk.png"><small>Comet</small></div>
-            <div class="kart"><img src="/images/karts/jupiter.png"><small>Vortex</small></div>
-            <div class="kart"><img src="/images/karts/sol.png"><small>Scout</small></div>
-          </div>
-        </div>
-        <div id="hero_art">
-          <img src="/images/tracks/hero.jpg">
         </div>
       </div>
-      <div id="controls">
-        <div id="quality_wrap">
-          <label for="quality_select">Texture quality:</label>
-          <select name="quality_select" id="quality_select" style="margin: 0px;">
-            <option value="low">Low (120MiB)</option>
-            <option value="mid">Medium (171MiB)</option>
-            <option value="high">High (249MiB)</option>
-          </select>
+      <div id="content_row">
+        <div id="left_col">
+          <div id="mid_image"><img src="/own_the_track.png"></div>
+          <div id="info_pills">
+            <div class="info_pill"><span>Karts</span></div>
+            <div class="info_pill"><span>Tracks</span></div>
+            <div class="info_pill"><span>Modes</span></div>
+          </div>
         </div>
-        <div id="status_bar">
-          <button id="start_button" disabled>&#9654; START GAME</button>
-          <p id="status_text">Loading game code...</p>
+        <div id="right_image"><img src="/orange_framed.png"></div>
+      </div>
+      <div id="info_container">
+        <div id="controls">
+          <div id="quality_wrap">
+            <label for="quality_select">Texture quality:</label>
+            <select name="quality_select" id="quality_select" style="margin: 0px;">
+              <option value="low">Low (120MiB)</option>
+              <option value="mid">Medium (171MiB)</option>
+              <option value="high">High (249MiB)</option>
+            </select>
+          </div>
+          <div id="status_bar">
+            <button id="start_button" disabled>&#9654; START GAME</button>
+            <button id="reset_button">Reset cached files</button>
+            <p id="status_text">Loading game code...</p>
+          </div>
         </div>
       </div>
     </div>

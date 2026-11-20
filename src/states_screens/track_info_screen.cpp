@@ -43,7 +43,10 @@
 #include "states_screens/state_manager.hpp"
 #include "tracks/track.hpp"
 #include "tracks/track_manager.hpp"
+#include "utils/night_bridge.hpp"
 #include "utils/string_utils.hpp"
+#include <algorithm>
+#include <sstream>
 #include "utils/translation.hpp"
 
 #include <IGUIEnvironment.h>
@@ -138,6 +141,9 @@ void TrackInfoScreen::setTrack(Track *track)
 void TrackInfoScreen::init()
 {
     m_record_this_race = false;
+    m_module_ready = false;
+    m_refresh_timer = 0.0f;
+    m_loaded = false;
 
     const int max_arena_players = m_track->getMaxArenaPlayers();
     const int local_players     = RaceManager::get()->getNumLocalPlayers();
@@ -324,9 +330,6 @@ void TrackInfoScreen::init()
 
     if (has_highscores)
     {
-        m_icon_bank->setScale(1.0f / 128.0f);
-        m_icon_bank->setTargetIconSize(128, 128);
-        m_highscore_entries->setIcons(m_icon_bank, 1.2f);
         m_highscore_entries->setVisible(has_highscores);
 
         updateHighScores();
@@ -462,17 +465,123 @@ void TrackInfoScreen::updateHighScores()
     if (!RaceManager::get()->modeHasHighscores())
         return;
 
-    // Hackathon: leaderboard is a stub until the Solana logic lands.
+    // Neon leaderboard is pulled asynchronously in onUpdate(); show a
+    // placeholder until the first batch of records lands.
     m_highscore_label->setText(_("Leaderboard"), false);
     m_highscore_entries->clear();
 
-    irr::core::stringw line = _("Coming soon...");
+    irr::core::stringw line = _("Loading records...");
     std::vector<GUIEngine::ListWidget::ListCell> row;
     row.push_back(GUIEngine::ListWidget::ListCell(line.c_str(),
-                                                 m_icon_unknown_kart, 5,
+                                                 -1, 5,
                                                  false));
-    m_highscore_entries->addItem("coming_soon", row);
+    m_highscore_entries->addItem("loading", row);
 }   // updateHighScores
+
+// ----------------------------------------------------------------------------
+void TrackInfoScreen::onUpdate(float dt)
+{
+    m_refresh_timer += dt;
+
+    if (!m_module_ready)
+    {
+        NightBridge::ensureModule();
+        if (NightBridge::moduleReady())
+            m_module_ready = true;
+        else
+            return;
+    }
+
+    if (!m_loaded)
+    {
+        refreshList();
+    }
+    else if (m_refresh_timer > 5.0f)
+    {
+        m_refresh_timer = 0.0f;
+        refreshList();
+    }
+}   // onUpdate
+
+// ----------------------------------------------------------------------------
+void TrackInfoScreen::refreshList()
+{
+    if (m_highscore_entries == NULL)
+        return;
+
+    std::string blob;
+    if (!NightBridge::pollLeaderboard(blob))
+        return;
+    m_loaded = true;
+
+    m_highscore_entries->clear();
+
+    std::string trackName = StringUtils::wideToUtf8(m_track->getName());
+
+    if (blob.empty() || blob == "__EMPTY__")
+    {
+        irr::core::stringw line = _("No records yet - submit a lap to add one.");
+        std::vector<GUIEngine::ListWidget::ListCell> row;
+        row.push_back(GUIEngine::ListWidget::ListCell(line.c_str(),
+                                                     -1, 5,
+                                                     false));
+        m_highscore_entries->addItem("empty", row);
+        return;
+    }
+
+    if (blob.rfind("__ERROR__", 0) == 0)
+    {
+        irr::core::stringw line = StringUtils::utf8ToWide(blob);
+        std::vector<GUIEngine::ListWidget::ListCell> row;
+        row.push_back(GUIEngine::ListWidget::ListCell(line.c_str(),
+                                                     -1, 5,
+                                                     false));
+        m_highscore_entries->addItem("err", row);
+        return;
+    }
+
+    std::istringstream in(blob);
+    std::string line;
+    int i = 0;
+    bool any = false;
+    while (std::getline(in, line))
+    {
+        if (line.empty())
+            continue;
+        std::string first = line;
+        size_t sep = first.find("  |  ");
+        if (sep != std::string::npos)
+            first = first.substr(0, sep);
+        while (!first.empty() && (first.front() == ' ' || first.front() == '\t')) first.erase(first.begin());
+        while (!first.empty() && (first.back() == ' ' || first.back() == '\t')) first.pop_back();
+        // Match leniently: case-insensitive contains either way, so a
+        // slightly different track label still shows the relevant records.
+        std::string a = first, b = trackName;
+        std::transform(a.begin(), a.end(), a.begin(), ::tolower);
+        std::transform(b.begin(), b.end(), b.begin(), ::tolower);
+        if (!trackName.empty() && a.find(b) == std::string::npos && b.find(a) == std::string::npos)
+            continue;
+
+        any = true;
+        irr::core::stringw wline = StringUtils::utf8ToWide(line);
+        std::vector<GUIEngine::ListWidget::ListCell> row;
+        row.push_back(GUIEngine::ListWidget::ListCell(wline.c_str(),
+                                                     -1, 5,
+                                                     false));
+        m_highscore_entries->addItem(StringUtils::toString(i++), row);
+    }
+
+    if (!any)
+    {
+        irr::core::stringw line = _("No records yet - submit a lap to add one.");
+        std::vector<GUIEngine::ListWidget::ListCell> row;
+        row.push_back(GUIEngine::ListWidget::ListCell(line.c_str(),
+                                                     -1, 5,
+                                                     false));
+        m_highscore_entries->addItem("empty", row);
+    }
+}   // refreshList
+
 
 // ----------------------------------------------------------------------------
 

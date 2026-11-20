@@ -231,22 +231,35 @@ void NightBridge::submitRaceResult()
             return;
         }
         api.submitRaceResult({
-            trackId: $2,
+            trackId: api.readCString($2),
             track: api.readCString($0),
             kart: api.readCString($1),
+            player: api.readCString($4),
             mode: 'Race',
             position: 1,
             lapTimeMs: $3,
             finishedAt: new Date().toISOString()
         }).then(function (r) {
-            globalThis.__solrallyStatus = 'Recorded on Neon. Tx ' + String(r.txHash).slice(0, 18) + '...';
+            console.log('submitRaceResult resolved', r);
+            // db.js returns "local-..." when the Neon INSERT fails and the
+            // lap is only saved in this browser. Never call that a Neon
+            // record -- it is the reason a "recorded" lap looked missing.
+            const tx = String((r && r.txHash) || '');
+            const who = String((r && r.player) || '') || '?';
+            const where = String((r && r.track) || '') || '?';
+            const head = tx.indexOf('local-') === 0
+                ? 'Neon unavailable - lap queued for retry'
+                : 'Recorded on Neon';
+            globalThis.__solrallyStatus = head + ': ' + who + ' / ' + where +
+                '. Tx ' + tx.slice(0, 18) + '...';
             globalThis.__solrallyStatusReady = 1;
         }).catch(function (e) {
             globalThis.__solrallyStatus = 'Submit failed: ' + String(e).slice(0, 90);
             globalThis.__solrallyStatusReady = 1;
         });
     }, (int)s_race_track.c_str(), (int)s_race_kart.c_str(),
-       (int)s_race_track_id.c_str(), (double)s_race_lap_ms);
+       (int)s_race_track_id.c_str(), (double)s_race_lap_ms,
+       (int)s_race_player.c_str());
 #endif
 }   // submitRaceResult
 

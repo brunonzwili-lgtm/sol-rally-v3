@@ -1,0 +1,31 @@
+#!/bin/bash
+# Copy a fresh Emscripten build into the shipped Sol Rally filenames and
+# reapply the JS patches. Always start from the raw bin/ output: patch_js.py
+# is not idempotent.
+set -e
+
+ROOT=/Users/h/Documents/stk-code-wasm
+BIN="$ROOT/cmake_build/Release/bin"
+WEB="$ROOT/wasm/web/game"
+
+cp "$BIN/supertuxkart.js"  "$WEB/solrally.js"
+cp "$BIN/supertuxkart.wasm" "$WEB/solrally.wasm"
+if [ -f "$BIN/supertuxkart.worker.js" ]; then
+  cp "$BIN/supertuxkart.worker.js" "$WEB/solrally.worker.js"
+fi
+
+python3 "$ROOT/wasm/patch_js.py" "$ROOT/wasm/fragments" "$WEB/solrally.js"
+
+python3 - "$WEB/solrally.js" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+s = re.sub(r'wasmBinaryFile\s*=\s*["]solrally\.wasm["]', 'wasmBinaryFile="solrally.wasm"', s)
+s = re.sub(r'wasmBinaryFile\s*=\s*[\']solrally\.wasm[\']', "wasmBinaryFile='solrally.wasm'", s)
+open(p, 'w').write(s)
+PY
+
+echo "=== finalized shipped files ==="
+ls -lh "$WEB/solrally.js" "$WEB/solrally.wasm" "$WEB/solrally.worker.js" 2>/dev/null || true
+grep -oE 'wasmBinaryFile="[^"]+"|websocket creation denied' "$WEB/solrally.js" | sort | uniq -c
+echo "FINALIZE_COMPLETE"

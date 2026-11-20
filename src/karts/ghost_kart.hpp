@@ -52,6 +52,12 @@ private:
 
     bool m_finish_computed;
 
+    /** When true the kart is driven by live network state instead of a
+     *  time-indexed replay. Set by MultiplayerBridge for remote players. */
+    bool                                     m_network_mode;
+    btTransform                              m_network_transform;
+    float                                    m_network_speed;
+
     // ----------------------------------------------------------------------------
     /** Compute the time at which the ghost finished the race */
     void          computeFinishTime();
@@ -78,6 +84,14 @@ public:
                                  const ReplayBase::BonusInfo &bi,
                                  const ReplayBase::KartReplayEvent &kre);
     // ------------------------------------------------------------------------
+    /** Live network state: place this kart immediately at the given pose.
+     *  Only used for room multiplayer; the replay path is unchanged. */
+    void          setNetworkState(const Vec3& pos, const btQuaternion& rot,
+                                  float speed);
+
+    /** Hide a remote kart whose player stopped sending state. */
+    void          hideNetworkKart();
+
     /** Returns whether this kart is a ghost (replay) kart. */
     virtual bool  isGhostKart() const OVERRIDE { return true; }
     // ------------------------------------------------------------------------

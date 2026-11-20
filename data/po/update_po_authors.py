@@ -6,7 +6,7 @@
 # and which are shown in stk.
 #
 # First rename the transifex files:
-# for i in supertuxkartpot_*; do mv $i ${i##supertuxkartpot_}; done
+# for i in solrallypot_*; do mv $i ${i##solrallypot_}; done
 #
 # Usage:  update_po_authors.py  PATH_TO/LANGUAGE.po
 #

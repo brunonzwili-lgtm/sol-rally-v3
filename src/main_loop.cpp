@@ -53,6 +53,7 @@
 #include "states_screens/online/server_selection.hpp"
 #include "states_screens/main_menu_screen.hpp"
 #include "states_screens/state_manager.hpp"
+#include "utils/multiplayer_bridge.hpp"
 #include "utils/profiler.hpp"
 #include "utils/string_utils.hpp"
 #include "utils/time.hpp"
@@ -566,6 +567,10 @@ void MainLoop::run()
 
         if (!m_abort)
         {
+            // Poll the browser room client for a race start, remote kart
+            // states, and publish our own state. Non-blocking on native.
+            MultiplayerBridge::update();
+
             float frame_duration = num_steps * dt;
             if (!GUIEngine::isNoGraphics())
             {

@@ -18,6 +18,7 @@
 #define DEBUG_MENU_ITEM 0
 
 #include "states_screens/main_menu_screen.hpp"
+#include "states_screens/multiplayer_room.hpp"
 #include "states_screens/night_leaderboard.hpp"
 
 #include "addons/news_manager.hpp"
@@ -595,11 +596,11 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     }
     else if (selection == "multiplayer")
     {
-        KartSelectionScreen* s = OfflineKartSelectionScreen::getInstance();
+        // Sol Rally: the main-menu Multiplayer button opens the room browser
+        // backed by the Cloudflare Worker instead of local splitscreen.
         NetworkConfig::get()->unsetNetworking();
-        s->setMultiplayer(true);
-        s->setFromOverworld(false);
-        s->push();
+        MultiplayerRoom* room = new MultiplayerRoom();
+        room->push();
     }
     else if (selection == "options")
     {

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- One standalone red transaction hash per particle. -->
+<particles emitter="box" box_x="0.5" box_y="0.5" box_z="0.5">
+
+    <spreading angle="15"      />
+
+    <velocity  x="0.001"
+               y="-0.006"
+               z="0.000"         />
+
+    <material  file="txhash_red.png" clampu="Y" clampv="Y" />
+
+    <rate      min="3"
+               max="6"           />
+
+    <lifetime  min="12000"
+               max="18000"       />
+
+    <size      min="3.00"
+               max="6.00"        />
+
+    <color     min="255 150 130"
+               max="255 255 255" />
+
+</particles>

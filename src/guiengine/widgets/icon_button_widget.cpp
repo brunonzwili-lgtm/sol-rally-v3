@@ -223,6 +223,9 @@ void IconButtonWidget::setLabel(const stringw& new_label)
 void IconButtonWidget::setLabelFont(irr::gui::ScalableFont* font)
 {
     m_font = font;
+    // Apply immediately so callers (e.g. RaceSetupScreen) see the font change
+    // without having to call setLabel() again.
+    setLabelFont();
 }
 
 // -----------------------------------------------------------------------------
@@ -330,6 +333,8 @@ void IconButtonWidget::setTexture(video::ITexture* texture)
 // -----------------------------------------------------------------------------
 void IconButtonWidget::setLabelFont()
 {
+    if (m_label == NULL) return;
+
     if (m_font != NULL)
     {
         m_label->setOverrideFont( m_font );

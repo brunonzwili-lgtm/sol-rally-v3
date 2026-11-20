@@ -313,6 +313,13 @@ namespace GUIEngine
 
         virtual void setText(const irr::core::stringw& text);
 
+        /** Set the color of the shared bottom label (ribbon grids with
+          * label_location="bottom"). */
+        void setBottomLabelColor(const irr::video::SColor& color);
+
+        /** Set the font of the shared bottom label. */
+        void setBottomLabelFont(irr::gui::IGUIFont* font);
+
         virtual void update(float delta);
 
         virtual void resize();

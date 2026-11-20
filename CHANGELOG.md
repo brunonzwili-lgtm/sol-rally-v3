@@ -1,11 +1,11 @@
 # Changelog
-This file documents notable changes to SuperTuxKart across versions since its inception.
+This file documents notable changes to Sol Rally across versions since its inception.
 
 It should be kept in mind that some versions have a less complete changelog than others, and that this changelog does not list the details of the many small bugfixes and improvements which together make a significant part of the progress between releases.
 
 For similar reasons, and because some features are vastly more complex than others, attributions of main changes should not be taken as a shortcut for overall contribution.
 
-## SuperTuxKart 1.5
+## Sol Rally 1.5
 
 ### Networking
 * Improve the track-voting logic when no majority is achieved, by kimden
@@ -84,7 +84,7 @@ For similar reasons, and because some features are vastly more complex than othe
 ### Mobile
 * Don't keep the rescue button active after it stops being touched, when the finger keeps touching the screen (e. g. to handle the steering wheel), by S0nter
 
-## SuperTuxKart 1.4 (31. October 2022)
+## Sol Rally 1.4 (31. October 2022)
 ### General
 * Enable ARMv7 build for Windows, by Benau
 * Restore macOS <= 10.14 support, by Benau
@@ -127,7 +127,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * Add track searching to the network track screen, by Benau
 * Minor enhancements and fixes in the end race screen
 
-## SuperTuxKart 1.3 (28. September 2021)
+## Sol Rally 1.3 (28. September 2021)
 ### Networking
 * Server bookmarks, by Benau
 * Background download of addon packs, by Benau
@@ -176,7 +176,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * New Pepper kart, by ZAQraven99
 * Improved Adiumy, Emule, GNU and Sara karts, by ZAQraven99
 
-## SuperTuxKart 1.2 (27. August 2020)
+## Sol Rally 1.2 (27. August 2020)
 
 ### Networking
 * Add support for IPv6 LAN servers, by Benau
@@ -230,7 +230,7 @@ For similar reasons, and because some features are vastly more complex than othe
     * Pidgin, Puffy
 * Improved beastie animation, by D_ft Kid
 
-## SuperTuxKart 1.1 (4. January 2020)
+## Sol Rally 1.1 (4. January 2020)
 
 ### Networking
 * Add support for IPv6 clients and servers, by Benau
@@ -332,7 +332,7 @@ For similar reasons, and because some features are vastly more complex than othe
 #### Arenas
  * Pumpkin Park, by samuncle
 
-## SuperTuxKart 1.0 (20. April 2019)
+## Sol Rally 1.0 (20. April 2019)
 ### Networking
 * Networking support for normal race, time trial, free for all, capture the flag and soccer by Benau and hiker :
     * Access to a global server list, possibility to also create a LAN server
@@ -425,7 +425,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * New version of Beastie by Jymis
 * New version of Kiki by Benau
 
-## SuperTuxKart 0.9.3 (28. October 2017)
+## Sol Rally 0.9.3 (28. October 2017)
 * Reduced RAM and VRAM usage, reducing load times by Auria and Benau
 * New mesh format optimized for space and hardware skinning
 * Code refactoring of both render pipeline by Benau and Elderme
@@ -450,7 +450,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * Cornfield Crossing by samuncle (replace Bovine Barnyard)
 * New battle track Las Dunas Arena by samuncle
 
-## SuperTuxKart 0.9.2 (1. July 2016)
+## Sol Rally 0.9.2 (1. July 2016)
 * Ghost replay races by Benau
 * Battle mode AI by Benau
 * Soccer mode AI by Benau
@@ -468,7 +468,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * Volcano Island by Ponzino
 * New icy soccer field by samuncle and Benau
 
-## SuperTuxKart 0.9.1 (17. October 2015)
+## Sol Rally 0.9.1 (17. October 2015)
 * Many bug fixes
 * Started to use scripting in tracks
 * Significant audio performance improvements
@@ -500,7 +500,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * Gran Paradiso Island by samuncle (replace The Island)
 * Graphical improvements to many other tracks
 
-## SuperTuxKart 0.8.1 (26. November 2013)
+## Sol Rally 0.8.1 (26. November 2013)
 * New Soccer mode
 * New Egg Hunt mode
 * Added Tutorial
@@ -524,7 +524,7 @@ For similar reasons, and because some features are vastly more complex than othe
 #### Miscellaneous
 * Updated nitro models
 
-## SuperTuxKart 0.8 (11. December 2012)
+## Sol Rally 0.8 (11. December 2012)
 * Story mode and new challenge set
 * Improved AI
 * Skidding and better collision physics
@@ -542,7 +542,7 @@ For similar reasons, and because some features are vastly more complex than othe
     * Sand
     
 
-## SuperTuxKart 0.7.3 (2. November 2011)
+## Sol Rally 0.7.3 (2. November 2011)
 * New graphical effects
 * New weapons 'Swatter' and 'Rubber Ball'
 * 3 Strikes Battles now displays lives as spare tires
@@ -563,7 +563,7 @@ For similar reasons, and because some features are vastly more complex than othe
 #### Miscellaneous
 * Added Thunderbird as race referee
 
-## SuperTuxKart 0.7.2 (15. July 2011)
+## Sol Rally 0.7.2 (15. July 2011)
 * Added in-game addon manager
 * Fixed major memory leaks
 * Show when you get a highscore
@@ -576,11 +576,11 @@ For similar reasons, and because some features are vastly more complex than othe
 * Improved Snow Peak by samuncle
 * Improved Star Track UFO by Rudy
 
-## SuperTuxKart 0.7.1b (21. April 2011)
+## Sol Rally 0.7.1b (21. April 2011)
 * Fix circular dependency in challenges
 * Updated translations
 
-## SuperTuxKart 0.7.1 (15. April 2011)
+## Sol Rally 0.7.1 (15. April 2011)
 * Particle  (smoke, splash, fire) and weather effects
 * Added internet news
 * Support for live language switch
@@ -603,7 +603,7 @@ For similar reasons, and because some features are vastly more complex than othe
 * New Fort Magma by samuncle
 * New Shiny Suburbs by Horace
 
-## SuperTuxKart 0.7 (December 2010)
+## Sol Rally 0.7 (December 2010)
 Too many to list them all. Main points:
 
 * Irrlicht:
@@ -621,11 +621,11 @@ Too many to list them all. Main points:
 - Scotland by Canis Lupus
 - Secret Garden
 
-## SuperTuxKart 0.6.2a (October 2009)
+## Sol Rally 0.6.2a (October 2009)
 * Bugfix: STK would crash while trying to save the config file
           on Windows Vista.
 
-## SuperTuxKart 0.6.2 (July 2009)
+## Sol Rally 0.6.2 (July 2009)
 * Bugfix: Game could crash in rare circumstances.
 * Bugfix: Restarting a GP (with the in-race menu ESC) would not subtract already allocated points.
 * Bugfix: A race could be finished with an invalid shortcut.
@@ -635,10 +635,10 @@ Too many to list them all. Main points:
 * Bugfix: GP result showed kart identifier instead of name.
 * Improvement: there is now 1 1 sec. wait period for the race result screen, avoiding the problem that someone presses space/enter at the end of a race, immediately quitting the menu before it can be read.
 
-## SuperTuxKart 0.6.1a (February 2009)
+## Sol Rally 0.6.1a (February 2009)
 * Bugfix: battle mode would not display track groups.
 
-## SuperTuxKart 0.6.1 (February 2009)
+## Sol Rally 0.6.1 (February 2009)
 * New music for Snow Mountain.
 * Fixed bug in track selection screen that could cause a crash when track groups were used.
 * Fixed crash in character selection that could happen if an old user config file existed.
@@ -654,7 +654,7 @@ Too many to list them all. Main points:
 - New Cave battle map
 
 
-## SuperTuxKart 0.6 (January 2009)
+## Sol Rally 0.6 (January 2009)
 * New improved physics and kart handling
 * Added sharp turns and nitro speed boost (replacing wheelies and jump)
 * Totally rewrote powerups (plunger, bowling ball, cake, bubblegum) and new look for bananas
@@ -690,7 +690,7 @@ Too many to list them all. Main points:
 * Improved track :
     * Star track
 
-## SuperTuxKart 0.5 (May 2008)
+## Sol Rally 0.5 (May 2008)
 * Complete Challenges to unlock game modes, new tracks and a skidding preview
 * New Follow the Leader game mode
 * New Grand Prix
@@ -711,7 +711,7 @@ Too many to list them all. Main points:
 * BSODs Battlements renamed to Fort Magma
 * Improved Crescent Crossing, Fort Magma, and Star Track
 
-## SuperTuxKart 0.4 (February 2008)
+## Sol Rally 0.4 (February 2008)
 * New physics handling using the bullet physics engine
 * Improved AI
 * New GUI handling, including resolution switching GUI
@@ -725,7 +725,7 @@ Too many to list them all. Main points:
 #### Tracks
 * Improved 'Shifting Sands' and 'Lighthouse'
 	
-## SuperTuxKart 0.3 (May 2007)
+## Sol Rally 0.3 (May 2007)
 * Highscore lists	
 * Shortcut detection 	
 * Improved AI
@@ -755,7 +755,7 @@ Too many to list them all. Main points:
   - Fixed keyboard keys unable to work on the first key press bug
   - And others
 
-## SuperTuxKart 0.2 (22. Sep 2006)
+## Sol Rally 0.2 (22. Sep 2006)
   * Significant performance improvement by using display lists
   * Improved AI
   * Support for different grand prixs
@@ -773,7 +773,7 @@ Too many to list them all. Main points:
   * Added help and about screens, added credits to track designer
   * Items were added to all tracks
 
-## SuperTuxKart 0.1 (04. May 2006)  (not officially released)
+## Sol Rally 0.1 (04. May 2006)  (not officially released)
   * Significant speedup by using a new HOT and collision algorithm --> all tracks are now playable
   * Removed all SDL dependencies, only plib is needed
   * Single and multi-window menu can be used
@@ -781,7 +781,7 @@ Too many to list them all. Main points:
   * Some bug fixes and small improvements
   * Added profile option to support automatic profiling
 
-## SuperTuxKart 0.0.0 (22. Dec 2004)
+## Sol Rally 0.0.0 (22. Dec 2004)
   * new tracks
   * new characters and karts
   * new user-interface

@@ -343,7 +343,7 @@ void RaceResultGUI::enableAllButtons()
         }
         else
         {
-            middle->setImage("gui/icons/main_race.png");
+            middle->setImage("gui/icons/orange_racing_wheel.png");
             if (RaceManager::get()->isRecordingRace())
             {
                 middle->setLabel(_("Race against the new ghost replay"));

@@ -18,7 +18,7 @@
 
         <div width="100%" height="fit" layout="horizontal-row" align="center">
             <spacer proportion="1"/>
-            <button id="connect" width="fit" text="Connect Wallet"/>
+            <button id="connect" width="fit" text="Submit Profile"/>
             <spacer width="3%"/>
             <button id="submit" width="fit" text="Submit My Lap"/>
             <spacer proportion="1"/>

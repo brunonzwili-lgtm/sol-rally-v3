@@ -259,6 +259,20 @@ void DynamicRibbonWidget::updateForResizing()
 // -----------------------------------------------------------------------------
 void DynamicRibbonWidget::buildInternalStructure()
 {
+    // Optional XML property 'max_columns': force this many icons per row and
+    // grow the row count so every item still fits (no horizontal scrolling).
+    int max_columns = 0;
+    if (m_properties[PROP_MAX_COLUMNS].size() > 0)
+    {
+        max_columns = atoi(m_properties[PROP_MAX_COLUMNS].c_str());
+        if (max_columns < 1)
+        {
+            Log::warn("DynamicRibbonWidget", "The 'max_columns' property must be an integer greater than zero; "
+                "Ignoring current value '%s'", m_properties[PROP_MAX_COLUMNS].c_str());
+            max_columns = 0;
+        }
+    }
+
     if (m_multi_row)
     {
         // determine row amount
@@ -342,6 +356,14 @@ void DynamicRibbonWidget::buildInternalStructure()
                 if (m_row_amount > max_rows) m_row_amount = max_rows;
             }
         }
+
+        // With a fixed column count, use as many rows as needed to display
+        // all items at once (three per row for the track selection grid).
+        if (max_columns > 0 && !m_items.empty())
+        {
+            const int rows_needed = (int)ceil((float)m_items.size() / (float)max_columns);
+            if (rows_needed > m_row_amount) m_row_amount = rows_needed;
+        }
     }
     else
     {
@@ -393,6 +415,11 @@ void DynamicRibbonWidget::buildInternalStructure()
         m_col_amount = (int)ceil((float)item_count/(float)m_row_amount);
         //Log::info("DynamicRibbonWidget", "Adjusting m_col_amount to be %d", m_col_amount);
     }
+
+    // Enforce the requested fixed column count (e.g. three track thumbnails
+    // per row). Icons are scaled down to fit, so all rows stay on screen.
+    if (max_columns > 0)
+        m_col_amount = std::min(max_columns, std::max(item_count, 1));
 
     assert( m_left_widget->ok() );
     assert( m_right_widget->ok() );
@@ -818,6 +845,22 @@ void DynamicRibbonWidget::setText(const irr::core::stringw& text)
 
 // -----------------------------------------------------------------------------
 
+void DynamicRibbonWidget::setBottomLabelColor(const irr::video::SColor& color)
+{
+    if (m_label != NULL)
+        m_label->setOverrideColor(color);
+}   // setBottomLabelColor
+
+// -----------------------------------------------------------------------------
+
+void DynamicRibbonWidget::setBottomLabelFont(irr::gui::IGUIFont* font)
+{
+    if (m_label != NULL)
+        m_label->setOverrideFont(font);
+}   // setBottomLabelFont
+
+// -----------------------------------------------------------------------------
+
 void DynamicRibbonWidget::onRibbonWidgetFocus(RibbonWidget* emitter, const int playerID)
 {
     if (m_deactivated) return;
@@ -1074,6 +1117,9 @@ void DynamicRibbonWidget::updateItemDisplay()
                     icon->setImage( item_icon.c_str(), m_items[icon_id].m_image_path_type );
 
                     icon->m_properties[PROP_ID]   = m_items[icon_id].m_code_name;
+                    // Let the skin draw a thin frame AROUND the thumbnail
+                    // instead of baking the outline into the image itself.
+                    icon->m_properties[PROP_ICON_OUTLINE] = m_properties[PROP_ICON_OUTLINE];
                     icon->setLabelFont(m_font);
                     icon->setLabel(m_items[icon_id].m_user_name);
                     icon->m_text                  = m_items[icon_id].m_user_name;

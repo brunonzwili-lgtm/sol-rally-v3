@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.6.0)
 
-# root CMakeLists for the SuperTuxKart project
+# root CMakeLists for the Sol Rally project
 project(SuperTuxKart)
 set(PROJECT_VERSION "git")
 
@@ -398,7 +398,7 @@ if (NOT SERVER_ONLY AND NOT EMSCRIPTEN)
     find_path(SDL2_INCLUDEDIR NAMES SDL.h PATH_SUFFIXES SDL2 include/SDL2 include PATHS)
     if (NOT SDL2_LIBRARY OR NOT SDL2_INCLUDEDIR)
         message(FATAL_ERROR "SDL2 not found. "
-            "SDL2 is required to handle gamepad in SuperTuxKart.")
+            "SDL2 is required to handle gamepad in Sol Rally.")
     else()
         include_directories("${SDL2_INCLUDEDIR}")
         MESSAGE(STATUS "Use system SDL2: ${SDL2_LIBRARY}")
@@ -516,7 +516,7 @@ if (NOT SERVER_ONLY)
         include_directories(${FREETYPE_INCLUDE_DIRS})
     else()
         message(FATAL_ERROR "Freetype not found. "
-            "Freetype is required to display characters in SuperTuxKart.")
+            "Freetype is required to display characters in Sol Rally.")
     endif()
 
     # Harfbuzz
@@ -524,7 +524,7 @@ if (NOT SERVER_ONLY)
     find_path(HARFBUZZ_INCLUDEDIR NAMES harfbuzz/hb.h hb.h PATHS)
     if (NOT HARFBUZZ_LIBRARY OR NOT HARFBUZZ_INCLUDEDIR)
         message(FATAL_ERROR "Harfbuzz not found. "
-            "Harfbuzz is required to display characters in SuperTuxKart.")
+            "Harfbuzz is required to display characters in Sol Rally.")
     else()
         include_directories("${HARFBUZZ_INCLUDEDIR}")
         MESSAGE(STATUS "Use system harfbuzz: ${HARFBUZZ_LIBRARY}")
@@ -628,7 +628,7 @@ if(APPLE AND NOT IOS)
 
     # configure CMake to use a custom Info.plist
     set_target_properties(supertuxkart PROPERTIES
-        MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/data/SuperTuxKart-Info.plist)
+        MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/data/Sol Rally-Info.plist)
 
     if(CMAKE_GENERATOR MATCHES "Xcode")
         add_custom_command(TARGET supertuxkart POST_BUILD
@@ -661,7 +661,7 @@ else()
         set_source_files_properties(${IOS_ASSETS_FILES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
         add_executable(supertuxkart ${STK_SOURCES} ${STK_RESOURCES} ${STK_HEADERS} ${IOS_ASSETS_FILES})
         set_target_properties(supertuxkart PROPERTIES
-            MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/data/SuperTuxKart-Info-iOS.plist
+            MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/data/Sol Rally-Info-iOS.plist
             XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 9.0
             XCODE_ATTRIBUTE_INSTALL_PATH /Applications
             XCODE_ATTRIBUTE_SKIP_INSTALL No
@@ -890,7 +890,7 @@ if(MSVC OR MINGW)
   add_custom_command(TARGET supertuxkart POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${PROJECT_SOURCE_DIR}/${DEPENDENCIES}/bin"
-        $<TARGET_FILE_DIR:supertuxkart>)
+        $<TARGET_FILE_DIR:solrally>)
   add_custom_target(stkshaders SOURCES ${STK_SHADERS})
 endif()
 
@@ -970,21 +970,21 @@ endif()
 
 
 # ==== Install target ====
-install(TARGETS supertuxkart RUNTIME DESTINATION ${STK_INSTALL_BINARY_DIR} BUNDLE DESTINATION .)
+install(TARGETS solrally RUNTIME DESTINATION ${STK_INSTALL_BINARY_DIR} BUNDLE DESTINATION .)
 install(DIRECTORY ${STK_DATA_DIR} DESTINATION ${STK_INSTALL_DATA_DIR} PATTERN ".svn" EXCLUDE PATTERN ".git" EXCLUDE)
 if(STK_ASSETS_DIR AND CHECK_ASSETS)
   install(DIRECTORY ${STK_ASSETS_DIR} DESTINATION ${STK_INSTALL_DATA_DIR}/data PATTERN ".svn" EXCLUDE PATTERN ".git" EXCLUDE)
 endif()
 install(FILES ${STK_DATA_DIR}/supertuxkart.desktop DESTINATION share/applications)
-install(FILES data/supertuxkart_16.png DESTINATION share/icons/hicolor/16x16/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_32.png DESTINATION share/icons/hicolor/32x32/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_48.png DESTINATION share/icons/hicolor/48x48/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_64.png DESTINATION share/icons/hicolor/64x64/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_128.png DESTINATION share/icons/hicolor/128x128/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_256.png DESTINATION share/icons/hicolor/256x256/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_512.png DESTINATION share/icons/hicolor/512x512/apps RENAME supertuxkart.png)
-install(FILES data/supertuxkart_1024.png DESTINATION share/icons/hicolor/1024x1024/apps RENAME supertuxkart.png)
-install(FILES data/net.supertuxkart.SuperTuxKart.metainfo.xml DESTINATION share/metainfo)
+install(FILES data/solrally_16.png DESTINATION share/icons/hicolor/16x16/apps RENAME supertuxkart.png)
+install(FILES data/solrally_32.png DESTINATION share/icons/hicolor/32x32/apps RENAME supertuxkart.png)
+install(FILES data/solrally_48.png DESTINATION share/icons/hicolor/48x48/apps RENAME supertuxkart.png)
+install(FILES data/solrally_64.png DESTINATION share/icons/hicolor/64x64/apps RENAME supertuxkart.png)
+install(FILES data/solrally_128.png DESTINATION share/icons/hicolor/128x128/apps RENAME supertuxkart.png)
+install(FILES data/solrally_256.png DESTINATION share/icons/hicolor/256x256/apps RENAME supertuxkart.png)
+install(FILES data/solrally_512.png DESTINATION share/icons/hicolor/512x512/apps RENAME supertuxkart.png)
+install(FILES data/solrally_1024.png DESTINATION share/icons/hicolor/1024x1024/apps RENAME supertuxkart.png)
+install(FILES data/net.solrally.Sol Rally.metainfo.xml DESTINATION share/metainfo)
 
 if(MINGW)
     install(DIRECTORY ${CMAKE_BINARY_DIR}/bin/ DESTINATION ${STK_INSTALL_BINARY_DIR}

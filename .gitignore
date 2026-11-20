@@ -13,7 +13,7 @@ tags.*
 compile_commands.json
 
 .config/
-supertuxkart-64
+solrally-64
 make*.bat
 __pycache__
 
@@ -98,3 +98,6 @@ lib/shaderc
 # Vercel staging copy of wasm/web - build artifact, not source.
 # Regenerate with: rsync -a wasm/web/ deploy/
 deploy/
+
+# Local-only Neon credentials. Never commit.
+wasm/web/neon-config.js

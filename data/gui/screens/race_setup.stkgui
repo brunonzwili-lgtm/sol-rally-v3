@@ -4,9 +4,9 @@
         <header height="8%" width="80%" text="Race Setup" align="center" text_align="center" />
         <spacer height="1%" width="25"/>
 
-        <tiny-header width="100%" text="Select a difficulty" align="center" text_align="left" />
+        <tiny-header id="difficulty_header" width="100%" text="Select a difficulty" align="center" text_align="center" />
         <spacer height="10" width="25"/>
-        <box width="100%" proportion="3" padding="10" layout="vertical-row">
+        <orangebox width="100%" proportion="3" padding="10" layout="vertical-row">
             <spacer height="15%" width="25"/>
             <ribbon x="2%" y="15%" id="difficulty" height="70%" width="96%" align="center">
                 <icon-button id="novice" width="128" height="128" icon="gui/icons/difficulty_easy.png"
@@ -16,18 +16,18 @@
                 <icon-button id="expert" width="128" height="128" icon="gui/icons/difficulty_hard.png"
                         I18N="Difficulty"  text="Mainnet"/>
             </ribbon>
-        </box>
+        </orangebox>
         <spacer height="2%" width="25"/>
 
-        <tiny-header width="100%" text="Select a game mode" align="center" text_align="left" />
+        <tiny-header id="gamemode_header" width="100%" text="Select a game mode" align="center" text_align="center" />
         
         <spacer height="1%" width="25"/>
-        <box width="100%" proportion="4" padding="10" layout="vertical-row">
+        <orangebox width="100%" proportion="4" padding="10" layout="vertical-row">
             <spacer height="5%" width="25" />
             <ribbon_grid id="gamemode" height="60%" width="95%" label_location="bottom" align="center"
-                                child_width="192" child_height="192" />
+                                child_width="80" child_height="80" />
             <spacer proportion="1" width="25" />
-        </box>
+        </orangebox>
     </div>
 
     <icon-button id="back" x="1%" y="0" height="9%" icon="gui/icons/back.png"/>

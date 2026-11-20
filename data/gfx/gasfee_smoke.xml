@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Gas-fee smoke: vertical transaction hashes rising from the stacks. -->
+<particles emitter="point">
+
+    <spreading angle="10"        />
+
+    <velocity  x="0.0"
+               y="0.004"
+               z="0.0"           />
+
+    <material  file="gasfee_hash.png"  />
+
+    <rate      min="7"
+               max="12"          />
+
+    <lifetime  min="2500"
+               max="5000"        />
+
+    <size      min="1.6"
+               max="2.5"
+               x-increase-factor="1.8"
+               y-increase-factor="1.8"         />
+
+    <color     min="255 180 100"
+               max="255 255 210" />
+
+</particles>
