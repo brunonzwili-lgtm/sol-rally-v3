@@ -34,13 +34,32 @@ This README describes what is actually in the repository today.
 
 ## Overview
 
-The repository has three parts:
+There are three tracked areas in this repository:
 
-1. **The game engine** in `src/` — C++ physics, AI, items, tracks, karts and the in-game GUI.
-2. **The web build** in `wasm/` — Emscripten build scripts, JS patches, the landing page, the loader and the generated game files.
-3. **The multiplayer service** in `multiplayer/` — a Cloudflare Worker with one Durable Object per room.
+1. `src/` - the C++ game engine (physics, AI, items, tracks, karts, in-game GUI).
+2. `data/` - built-in configuration, GUI layouts, icons, skins, shaders and translations.
+3. `wasm/` - the Emscripten build scripts and the static web site in `wasm/web/`.
 
-A fresh clone does **not** contain the compiled WASM engine or the packed asset archives. They are gitignored build outputs. You must build them or copy them in from an existing build before the game will start. Steps are below.
+Two more things are needed for a complete setup, but they are **not** in this repository: a raw asset pack (karts, tracks, music, textures) and the multiplayer Worker source. The Worker is already deployed and is reached by URL. A fresh clone therefore has no compiled WASM engine and no packed asset archives - those are gitignored build outputs you must build or copy in.
+
+```
+  +---------------------- THIS REPOSITORY (tracked) -----------------------+
+  |                                                                        |
+  |  src/          C++ engine + in-game screens                             |
+  |  data/         built-in config, GUI, skins, shaders, translations       |
+  |  wasm/         build scripts + the static site in wasm/web/             |
+  |  .github/      issue and pull-request templates                         |
+  |  root docs     README, INSTALL, NETWORKING, CHANGELOG, CMakeLists.txt   |
+  +------------------------------------------------------------------------+
+                                    |
+                                    | consumes (by URL / local path)
+                                    v
+  +-------------------- EXTERNAL / LOCAL-ONLY (not tracked) ----------------+
+  |  asset pack       raw karts, tracks, music, textures you supply         |
+  |  Worker source    Cloudflare Worker + Durable Object, deployed separately|
+  |  build output     cmake_build/, wasm/web/game/, wasm/prefix/, ~/emsdk    |
+  +------------------------------------------------------------------------+
+```
 
 ### What runs today
 
@@ -92,23 +111,128 @@ A fresh clone does **not** contain the compiled WASM engine or the packed asset 
 
 ## Architecture
 
-```text
-Browser
-  index.html  ->  config.json  ->  script.js (loader)
-                                  |-- game/solrally.js + solrally.wasm (engine)
-                                  |-- game/data_low|mid|high.tar.gz.* (assets)
-                                  |-- multiplayer.js (room client)
-                                  `-- db.js + neon-config.js (leaderboard)
+### High-level layers
 
-C++ engine  <-- globalThis.solrallyMp / leaderboard bridge -->  JS bridges
-
-multiplayer.js  <-- WebSocket/HTTP -->  Cloudflare Worker  -->  RoomDurableObject
-db.js           <-- HTTP SQL ------->  Neon Postgres
+```
+  LAYER 1   STATIC SITE                  wasm/web/ on any static host
+            +---------------------------------------------------------------+
+            | index.html -> script.js -> [config.json | IndexedDB cache]    |
+            |                        -> game/solrally.js + solrally.wasm    |
+            +---------------------------------------------------------------+
+                               |
+  LAYER 2   BROWSER RUNTIME             one copy per player; no server owns physics
+            +---------------------------------------------------------------+
+            | C++ engine (WASM): physics / AI / items / track / race / GUI  |
+            |       ^                                     |                 |
+            |       | globalThis.solrallyMp               | JS bridges      |
+            | multiplayer.js (room client)          db.js (leaderboard)     |
+            +------------------+--------------------------+-----------------+
+                               | HTTPS                    | HTTPS
+  LAYER 3   EXTERNAL SERVICES            deployed separately; source not in this repo
+            +------------------v---------+  +-------------------------------+
+            | Cloudflare Worker          |  | Neon Postgres                 |
+            | RoomDurableObject / room   |  | race_results table            |
+            | HTTP create/join + WS relay|  | leaderboard + account state   |
+            +----------------------------+  +-------------------------------+
 ```
 
 The room service relays player transforms and lap events. It does not own the race simulation; each browser runs its own copy of the game and draws remote karts from the states it receives.
 
 The loader downloads the selected data archive in numbered 20 MB chunks with a manifest, inflates it, and writes the files into Emscripten's virtual filesystem. Nothing is extracted to the web server at runtime.
+
+### Page load and asset boot
+
+```
+  [1] GET /                 index.html  (loads neon-config.js -> db.js -> script.js)
+        |
+  [2] fetch config.json     -> multiplayer_url, legacy ws settings
+        |
+  [3] open IndexedDB        -> read /version; compare with data_version in script.js
+        |
+        +-- matches? -- yes --> skip download, use cached files
+        |              no
+        v
+  [4] fetch data_<tier>.tar.gz.manifest   -> total size + chunk names
+        |
+  [5] fetch 00, 01, 02 ... NN (?v=data_version) with a progress bar
+        |
+  [6] gunzip each chunk -> write the file tree into Emscripten virtual FS
+        |
+  [7] cache the tree in IndexedDB; write /version = data_version
+        |
+  [8] instantiate solrally.js + solrally.wasm -> C++ main() -> in-game menus
+```
+
+### Build and asset pipeline
+
+```
+  SOURCE (tracked)              BUILD (gitignored)                SHIP (deployed)
+  ----------------              ------------------                ---------------
+
+  src/**  ---- CMake + Emscripten ---> cmake_build/Release/bin/ --+
+  wasm/build_deps.sh --> wasm/prefix/ ----------------------------+--> finalize_build.sh
+  CMakeLists.txt -------------------------------------------------+          |
+                                                                             v
+                                                  wasm/web/game/solrally.js
+                                                  wasm/web/game/solrally.wasm
+
+  raw pack (local only)         extract to data_<tier>/data/        pack_assets.sh
+  stk-assets/karts, tracks, ------------------------------->        (256 / 512 / 1024 px)
+  music, sfx, textures                                                    |
+                                                                         v
+                                       wasm/web/game/data_low/data/   (staging)
+                                       wasm/web/game/data_mid/data/
+                                       wasm/web/game/data_high/data/
+                                                    |
+                                  tracked data/ copied over last (wins conflicts)
+                                                    |
+                                                    v
+                              data_<tier>.tar.gz.00 .. NN + .manifest   <-- deploy these
+                                                    |
+                                       bump data_version in script.js
+                                                    |
+                                                    v
+                                      fresh IndexedDB cache on next load
+```
+
+### Room lifecycle (multiplayer)
+
+```
+  HOST BROWSER                    WORKER / RoomDurableObject            GUEST BROWSER
+  ------------                    --------------------------------      -------------
+  POST /api/rooms (track, tier, laps, seats, seed)
+             -------------------> create room, store pinned config
+                                  return CODE + host token
+  <------------------------------ CODE + token
+  show CODE in the in-game room    room state: [host]
+                                                     GET /api/rooms/CODE  (guest)
+                                                     <-- room info, no token
+                                                     WS /ws?code,name,quality
+                                                     -----------------------> join
+                                   check quality == room tier
+                                   add to roster; broadcast
+  <------------------------------- roster ---------------------------> roster
+  press Ready ------------------> mark ready; broadcast -------------> ready
+  host Start -------------------> state = RACING; broadcast START ----> START
+  both load pinned track / tier / seed
+  WS pos, rot, speed -----------> relay -----------------------------> remote karts
+  WS lap events ----------------> relay -----------------------------> lap UI
+  finish -> WS result ----------> store + relay ---------------------> results screen
+```
+
+### Where state lives
+
+```
+  +----------------------------+---------------------------------------------------+
+  | state                      | owner / storage                                   |
+  +----------------------------+---------------------------------------------------+
+  | physics, laps, AI, items   | each player's browser (local simulation)          |
+  | settings, unlocked content | IndexedDB in each browser                         |
+  | asset packs                | static host; cached in IndexedDB                  |
+  | roster, ready, start       | Cloudflare Durable Object, one per room code      |
+  | race results, leaderboard  | Neon Postgres (localStorage fallback)             |
+  +----------------------------+---------------------------------------------------+
+```
 
 ---
 
@@ -129,6 +253,7 @@ Allow several GB of disk space for the SDK, the native dependency builds and the
 ```bash
 git clone git@github.com:Jkiminza/solrally.git
 cd solrally
+git checkout neon
 ```
 
 At this point you have the source, but no game binaries or data archives. Either build them ([Building from Source](#building-from-source)) or copy a known-good `wasm/web/game/` directory into place.
@@ -191,13 +316,13 @@ curl -s http://localhost:8000/config.json
 
 ## Building from Source
 
-Run these from the repository root. Steps 1–4 produce the engine; step 5 produces the data archives.
+Run these from the repository root. Steps 1-4 produce the engine; step 5 produces the data archives.
 
 ```bash
 # 1. Emscripten SDK (~/emsdk)
 ./wasm/get_emsdk.sh
 
-# 2. Native libraries compiled to wasm32 (~30–60 min)
+# 2. Native libraries compiled to wasm32 (~30-60 min)
 ./wasm/build_deps.sh
 
 # 3. Engine -> cmake_build/Release/bin/ Emscripten .js and .wasm output
@@ -206,9 +331,9 @@ Run these from the repository root. Steps 1–4 produce the engine; step 5 produ
 # 4. Copy/rename to the shipped filenames and reapply the JS patches
 ./wasm/finalize_build.sh
 
-# 5. Pack the asset tiers (needs an asset pack; see below)
+# 5. Pack the asset tiers (needs a local asset pack; see below)
 rm -f wasm/web/game/data_*.tar.gz.manifest
-./wasm/pack_assets.sh stk-assets
+./wasm/pack_assets.sh /absolute/path/to/your/asset-pack
 
 # 6. Serve
 python3 wasm/run_server.py 8000
@@ -219,7 +344,7 @@ Notes:
 - `build.sh` calls `finalize_build.sh` automatically. Running `finalize_build.sh` again is safe and is the correct way to re-patch a fresh Emscripten output. Do not use the old `wasm/rebuild.sh`.
 - `finalize_build.sh` copies the Emscripten output to `wasm/web/game/solrally.js` and `solrally.wasm`, reapplies the websocket patches from `wasm/fragments/`, and keeps `wasmBinaryFile="solrally.wasm"`.
 - The legacy `DATADIR` key in `index.html` is required by the compiled runtime. Leave it in place.
-- The generator reads an asset pack from the path you pass to `pack_assets.sh`. It can be inside the repo (`stk-assets`) or an absolute path outside it.
+- `pack_assets.sh` takes the path to a raw asset pack. It calls a generator that lives outside this repository (`android/generate_assets.sh` on a developer machine). If `wasm/web/game/data_<tier>/data/` already exists, the generator is skipped and those trees are packed as-is.
 
 ---
 
@@ -227,12 +352,12 @@ Notes:
 
 ### Where assets come from
 
-The engine's built-in configuration, GUI, icons, skins and effects live in tracked `data/`. The large content pack — karts, tracks, models, music, sfx and shared textures — is **not** in this repo. Supply an STK-compatible asset pack in `stk-assets/` (or pass another path to `pack_assets.sh`).
+The engine's built-in configuration, GUI, icons, skins and effects live in tracked `data/`. The large content pack - karts, tracks, models, music, sfx and shared textures - is **not** in this repo. Supply a compatible asset pack as a local path (or copy it to `stk-assets/` first) and pass that path to `pack_assets.sh`.
 
-The packer (`wasm/pack_assets.sh` calling `android/generate_assets.sh`) expects this layout:
+The packer expects this layout in the source pack:
 
 ```text
-stk-assets/
+<your-asset-pack>/
   karts/
     <kart_id>/
       kart.xml
@@ -254,28 +379,28 @@ stk-assets/
   textures/
 ```
 
-`stk-assets/backup_tracks/` is an archive and is **not** read by the packer. Copy any track you want to ship into `stk-assets/tracks/` first. `data/` from the repository is copied over the generated tree last, so files that exist in both places are taken from `data/`.
+`backup_tracks/` in a source pack is an archive and is **not** read by the packer. Copy any track you want to ship into the pack's `tracks/` directory first. `data/` from this repository is copied over the generated tree last, so files that exist in both places are taken from `data/`.
 
 ### Naming rules
 
-- **Kart folder name** is the kart id used by the menus and configuration. Keep it lowercase and without spaces, e.g. `stk-assets/karts/tux/`.
-- **Track folder name** is the track id, e.g. `stk-assets/tracks/abyss/`.
+- **Kart folder name** is the kart id used by the menus and configuration. Keep it lowercase and without spaces, e.g. `karts/tux/`.
+- **Track folder name** is the track id, e.g. `tracks/abyss/`.
 - `kart.xml` / `track.xml` contain the display name and reference the model, icon, sounds and textures. The `name` attribute is the human-readable name; the folder name is the id.
 - **Texture filenames are case-sensitive and must match exactly** what `kart.xml`, `track.xml` and the `.spm`/`.b3d` model reference. The safest reskin is to overwrite the existing file with the same filename and the same pixel dimensions. If you rename a texture, you must also update the XML and the model's embedded texture name; the engine cannot load `.glb`, `.fbx` or `.obj` directly.
 - Only `.spm` and `.b3d` models are supported. Audio should be `.ogg`; metadata is XML.
-- For GUI icons, skins, `data/gfx/` effects and other files that also exist in the repository's `data/`, edit the copy in `data/` — that copy wins.
+- For GUI icons, skins, `data/gfx/` effects and other files that also exist in the repository's `data/`, edit the copy in `data/` - that copy wins.
 
 ### Replacing textures on an existing kart
 
-1. Find the current texture under `stk-assets/karts/<kart_id>/` (or in `wasm/web/game/data_<tier>/data/karts/<kart_id>/` for the already-generated pack).
+1. Find the current texture under the source pack's `karts/<kart_id>/` (or in `wasm/web/game/data_<tier>/data/karts/<kart_id>/` for an already-generated pack).
 2. Replace the image bytes **without renaming the file** and keep its original dimensions.
 3. If you edited the generated pack directly, copy the same change into all three tiers: `data_low`, `data_mid` and `data_high`.
 4. Repack and bump the version (below).
 
 ### Adding a new kart or track
 
-1. Create `stk-assets/karts/<new_id>/` with `kart.xml`, a `.spm` or `.b3d` model, the icon and every texture the model references.
-2. Create `stk-assets/tracks/<new_id>/` with `track.xml`, the scene model, `screenshot.jpg` and its textures.
+1. Create `karts/<new_id>/` in the source pack with `kart.xml`, a `.spm` or `.b3d` model, the icon and every texture the model references.
+2. Create `tracks/<new_id>/` with `track.xml`, the scene model, `screenshot.jpg` and its textures.
 3. Make sure every path inside the XML is relative to that folder and uses the exact filenames on disk.
 4. Remove the generated data directories so the packer copies your new folders:
    ```bash
@@ -290,7 +415,7 @@ stk-assets/
 ```bash
 # pack_assets.sh skips a tier when its .manifest still exists
 rm -f wasm/web/game/data_*.tar.gz.manifest
-./wasm/pack_assets.sh stk-assets
+./wasm/pack_assets.sh /absolute/path/to/your/asset-pack
 
 # Invalidate the browser's IndexedDB cache
 # edit `let data_version = 98;` near the top of wasm/web/script.js and increment it
@@ -310,7 +435,7 @@ Multiplayer lives in the game's main menu (**Online Multiplayer**), not on the l
 
 The room screen lets you set your name, create a room (track, quality, laps, seats) or join by 5-character code, ready up, and start the race as host. The Worker pins the track, quality tier, lap count and seed for a room; joining with a different quality tier is rejected.
 
-The service is a Cloudflare Worker with a `RoomDurableObject` per room. To run your own:
+A room service is already deployed and its base URL is in `config_example.json`. The Worker source (`worker.js`, `wrangler.toml`) and its protocol notes are kept outside this repository; ask the maintainer for that directory if you need to host your own. Once you have it:
 
 ```bash
 npm install -g wrangler
@@ -319,7 +444,7 @@ cd multiplayer
 wrangler deploy
 ```
 
-Put the resulting base URL into `wasm/web/config.json` as `multiplayer_url`. See `multiplayer/README.md` for the wire protocol and `wrangler.toml` for the Durable Object binding. Free-plan Cloudflare accounts require `new_sqlite_classes = ["RoomDurableObject"]` in the migration.
+Put the resulting base URL into `wasm/web/config.json` as `multiplayer_url`. Free-plan Cloudflare accounts require `new_sqlite_classes = ["RoomDurableObject"]` in the migration.
 
 ---
 
@@ -360,31 +485,191 @@ Cross-Origin-Resource-Policy: same-origin
 
 `wasm/vercel.json` contains the header configuration used for Vercel. If you deploy with Vercel from this repository, use `wasm/` as the project root. No deployment command is run by the build scripts.
 
-Keep these gitignored/local-only files out of commits:
+Keep these local-only files out of commits (they are gitignored or outside the repo):
 
 - `wasm/web/config.json`
 - `wasm/web/neon-config.js`
 - `wasm/web/game/` build outputs
+- the raw asset pack and the Worker source directory
 
 ---
 
 ## Project Structure
 
+### Repository root
+
 ```text
-data/                     built-in config, GUI, icons, skins, effects, translations
-src/                      C++ game engine and GUI screens
-  utils/multiplayer_bridge.*   C++ <-> JS room bridge
-  utils/night_bridge.*         C++ <-> JS leaderboard bridge
-  states_screens/multiplayer_room.*  in-game room screen
+solrally/                          branch: neon
+|
++-- .github/                       GitHub collaboration templates
+|   +-- ISSUE_TEMPLATE.md          new-issue skeleton
+|   +-- PULL_REQUEST_TEMPLATE.md   pull-request checklist
++-- .gitignore                     files git must not track
++-- .vercelignore                  files excluded from a Vercel upload
++-- Brewfile                       macOS dev tools (Homebrew)
++-- CHANGELOG.md                   release notes
++-- CMakeLists.txt                 top-level build: engine, WASM target, link flags
++-- INSTALL.md                     upstream build/install notes
++-- NETWORKING.md                  upstream networking notes
++-- README.md                      this file
++-- sources.cmake                  extra source-file list included by CMake
++-- data/                          built-in game data ..................... (A)
++-- src/                           C++ engine source ...................... (B)
++-- wasm/                          build scripts + static site ............ (C)
+```
+
+### (A) `data/` - built-in data shipped from git
+
+```text
+data/
++-- stk_config.xml                 master config: physics, difficulty, kart list
++-- kart_characteristics.xml       per-kart handling values
++-- items.xml                      item boxes and powerup definitions
++-- powerup.xml                    powerup behaviour
++-- achievements.xml               achievement definitions
++-- tips.xml                       loading-screen tips
++-- localized_name.tsv             translated proper names
++-- country_names.tsv              country names
++-- graphical_restrictions.xml     GPU feature gating / fallback rules
++-- cacert.pem                     CA bundle for the legacy network code
++-- CREDITS                        upstream data credits
++-- thaidict.txt, emoji_used.txt   text and emoji helper data
++-- optimize_data.sh               image/audio optimisation helper
++-- challenges/                    *.challenge  story-mode unlock scripts
++-- grandprix/                     *.grandprix, *.tutorial  GP definitions
++-- gfx/                           *.xml  particle and effect emitters
++-- gamerzilla/                    achievement icons
++-- gui/
+|   +-- screens/                   *.stkgui  main menu, race, room, leaderboard layouts
+|   +-- dialogs/                   *.stkgui  modal dialogs, incl. touch controls
+|   +-- icons/                     menu/item/kart icons (*.png), materials.xml
++-- po/                            *.po translations + update/extract scripts
++-- replay/                        bundled ghost replays
++-- shaders/
+|   +-- *.frag / *.vert / *.comp   GLSL shaders (night, bloom, particles, sky)
+|   +-- ge_shaders/                geometry-engine shaders (spm, skybox, grass)
+|   +-- irrlicht/                  fixed-pipeline fallback shaders
+|   +-- utils/                     shared GLSL include snippets
++-- skins/
+|   +-- cartoon/                   themed cartoon GUI skin + its icons/fonts
+|   +-- cartoon-coal/ ...          cartoon colour variants
+|   +-- classic/, classic-*/       classic GUI skins and variants
+|   +-- common/                    shared panels, buttons, arrows, dialogs
++-- ttf/                           bundled fonts (*.ttf, *.otf)
+```
+
+### (B) `src/` - C++ engine
+
+```text
+src/
++-- main.cpp                       entry point; boots engine and JS bridges
++-- main_loop.cpp / .hpp           frame loop: update then render
++-- main_android.cpp               Android entry (unused in the web build)
++-- Doxyfile, Doxyfile_Win         API documentation config
++-- achievements/                  achievement tracking + web status bridge
++-- addons/                        add-on and news management (inert on web)
++-- animations/                    cutscene / IPO animation curves
++-- audio/                         OpenAL sound, OGG music, dummy fallbacks
++-- challenges/                    story-mode unlock logic
++-- config/                        saved users, settings, player profiles
++-- font/                          TTF font loading and text drawing
++-- graphics/                      renderer, materials, mesh loaders, camera/
++-- guiengine/                     widget toolkit that reads data/gui/*.stkgui
++-- input/                         keyboard, gamepad and touch device drivers
++-- io/                            file/stream layer over Emscripten IDBFS
++-- items/                         powerups, projectiles, item boxes
++-- karts/                         kart physics, control, AI, model loading
++-- modes/                         race, grand prix, battle, overworld modes
++-- network/                       legacy networking stack (mostly unused on web)
++-- online/                        legacy online profile stubs (inert on web)
++-- physics/                       vehicle physics and collision
++-- race/                          race state, laps, timing, results
++-- replay/                        ghost recording and playback
++-- scriptengine/                  embedded script binding layer
++-- states_screens/                every in-game menu and screen
++-- tips/                          tip-of-the-day screen
++-- tracks/                        track loading, graph, scene primitives
++-- utils/                         shared helpers and the JS bridges
+
+Key files you will touch most:
+    utils/multiplayer_bridge.cpp/.hpp        C++ <-> JS room API (globalThis.solrallyMp)
+    utils/night_bridge.cpp/.hpp              C++ <-> JS leaderboard/account API
+    states_screens/multiplayer_room.cpp/.hpp in-game create/join/roster screen
+    states_screens/night_leaderboard.cpp/.hpp in-game leaderboard screen
+    graphics/b3d_mesh_loader.cpp/.hpp        .b3d model loader
+    graphics/irr_driver.cpp/.hpp             renderer entry point
+    config/user_config.cpp/.hpp              settings saved into IDBFS
+```
+
+### (C) `wasm/` - build scripts and web site
+
+```text
 wasm/
-  build.sh, build_deps.sh, get_emsdk.sh, finalize_build.sh
-  pack_assets.sh            generates and packs the three data tiers
-  patch_js.py, fragments/   patches applied to generated JS
-  run_server.py             local server with COOP/COEP headers
-  web/                      site root, loader, config, landing media, game files
-multiplayer/               Worker, Durable Object and wrangler config
-android/generate_assets.sh asset pack generator used by pack_assets.sh
-stk-assets/                local, untracked asset pack supplied by the developer
++-- .gitignore                     ignores build/, prefix/, emsdk/, web/game/, web/config.json
++-- README.md                      upstream WASM port notes
++-- get_emsdk.sh                   installs Emscripten SDK into ~/emsdk
++-- build_deps.sh                  builds zlib/png/jpeg/ogg/etc into wasm/prefix
++-- build.sh                       configures + compiles engine; calls finalize_build.sh
++-- finalize_build.sh              copies raw build to shipped names, re-patches JS
++-- rebuild.sh                     legacy helper - do not use
++-- pack_assets.sh                 packs the three data tiers + manifests
++-- patch_js.py                    applies fragments/ to the generated JS
++-- run_server.py                  local server: COOP/COEP/CORP + no-cache
++-- serve.py                       alternate simple server helper
++-- deploy_vercel.py               optional Vercel upload helper (not run by builds)
++-- build_detached.py              detached-worktree build helper
++-- vercel.json                    Vercel header configuration
++-- fragments/
+|   +-- fix_webgl.js               WebGL / GL driver patch
+|   +-- patch_ws.js                websocket patch
+|   +-- force_wsproxy.js           forces proxy path for legacy networking
++-- web/                           the static site root ................ (C1)
+
+(C1) wasm/web/  (served directly)
+    index.html                     landing page; loads neon-config.js -> db.js -> script.js
+    script.js                      loader: config, IDB cache, chunk download, launch
+    multiplayer.js                 room client: HTTP create/join + WS state relay
+    db.js                          leaderboard/account bridge (Neon HTTP or localStorage)
+    config_example.json            template -> config.json (gitignored)
+    config.json                    local config, you create it (gitignored)
+    neon-config.js                 local credential, you create it (gitignored)
+    _headers                       static-host header rules
+    404.html                       static-host 404 page
+    favicon.ico, solrally_64.png   favicons
+    rally_bg.mp4                   looping landing-page background video
+    nav_home.png, nav_modes.png,   top pill navigation art
+    nav_tracks.png, nav_about.png
+    orange_framed.png,             decorative panels
+    own_the_track.png
+    images/                        kart/track thumbnails and hero art
+        hero.jpg, bonk.png, jupiter.png, sol.png, validator.png
+        karts/                     kart portrait PNGs
+        tracks/                    track screenshot JPGs
+    game/                          GENERATED, gitignored .............. (C2)
+
+(C2) wasm/web/game/  (generated - NOT in the repository)
+    solrally.js                    patched Emscripten loader glue
+    solrally.wasm                  compiled engine (~15 MB)
+    solrally.worker.js             optional worker (only if the build emits one)
+    data_low.tar.gz.00 .. NN       256 px tier chunks (~20 MB each)
+    data_low.tar.gz.manifest       chunk count + total byte size
+    data_mid.tar.gz.00 .. NN       512 px tier chunks
+    data_mid.tar.gz.manifest
+    data_high.tar.gz.00 .. NN      1024 px tier chunks
+    data_high.tar.gz.manifest
+    data_low/, data_mid/, data_high/   extracted staging trees - do not deploy
+```
+
+### Local-only directories (exist on a developer machine, never pushed)
+
+```text
+<repo>/android/generate_assets.sh   raw-pack -> data_<tier>/data/ generator
+<repo>/multiplayer/worker.js        Cloudflare Worker + RoomDurableObject
+<repo>/multiplayer/wrangler.toml    Worker config and Durable Object migration
+<repo>/stk-assets/                  raw karts, tracks, music, sfx, textures
+<repo>/cmake_build/                 native build output
+wasm/build/, wasm/prefix/           dependency sources and installed libraries
+~/emsdk/                            Emscripten SDK
 ```
 
 ---
