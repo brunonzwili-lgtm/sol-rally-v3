@@ -4,8 +4,9 @@
 # is not idempotent.
 set -e
 
-ROOT=/Users/h/Documents/stk-code-wasm
-BIN="$ROOT/cmake_build/Release/bin"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_TYPE="${1:-Release}"
+BIN="$ROOT/cmake_build/$BUILD_TYPE/bin"
 WEB="$ROOT/wasm/web/game"
 
 cp "$BIN/supertuxkart.js"  "$WEB/solrally.js"

@@ -1,4 +1,5 @@
 {
   "ws_enabled": false,
-  "ws_proxy": "wss://example.com/"
+  "ws_proxy": "wss://example.com/",
+  "multiplayer_url": "https://solrally-multiplayer.jahnetkiminza.workers.dev"
 }

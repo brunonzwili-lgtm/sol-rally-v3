@@ -1,12 +1,13 @@
 #!/bin/bash
+# Install Emscripten where build.sh and build_deps.sh expect it: ~/emsdk.
+set -e
 
-CORE_COUNT="$(nproc --all)"
-BASE_DIR="$(realpath "$(dirname "$0")")"
-EMSDK_DIR="$BASE_DIR/emsdk"
+EMSDK_DIR="$HOME/emsdk"
 
-git clone https://github.com/emscripten-core/emsdk.git --depth=1 "$EMSDK_DIR"
-cd $EMSDK_DIR
-
+if [ ! -d "$EMSDK_DIR" ]; then
+    git clone https://github.com/emscripten-core/emsdk.git --depth=1 "$EMSDK_DIR"
+fi
+cd "$EMSDK_DIR"
 ./emsdk update
 ./emsdk install latest
 ./emsdk activate latest

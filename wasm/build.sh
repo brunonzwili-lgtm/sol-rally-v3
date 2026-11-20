@@ -40,9 +40,5 @@ emcmake cmake "$SRC_DIR" -DNO_SHADERC=on -DCHECK_ASSETS=off -DCMAKE_POLICY_VERSI
     -DCMAKE_BUILD_TYPE=$BUILD_TYPE
 make -j$CORE_COUNT
 
-echo "copying wasm files"
-mkdir -p "$WEB_DIR/game"
-cp ./bin/* "$WEB_DIR/game/"
-
-echo "applying patches"
-python3 "$BASE_DIR/patch_js.py" "$BASE_DIR/fragments" "$WEB_DIR/game/solrally.js"
+echo "copying wasm files and applying shipped-name patches"
+bash "$BASE_DIR/finalize_build.sh" "$BUILD_TYPE"
