@@ -455,8 +455,9 @@ Put the resulting base URL into `wasm/web/config.json` as `multiplayer_url`. Fre
 - Lap records are written to a `race_results` table via the Neon serverless HTTP driver.
 - Guest laps are recorded, but filtered out of the public leaderboard display.
 - If no connection string is configured, writes fall back to `localStorage` and the game shows the local list.
-- With a configured connection, registration and sign-in use Neon Auth from the local development server.
-- Without one, including the public build, registration and sign-in keep the account in browser storage instead.
+- Local development with a configured connection uses Neon Auth directly.
+- The public build relays registration and sign-in through a same-origin Vercel function, so no credential is shipped to the browser.
+- If that relay is unavailable, registration and sign-in fall back to browser storage.
 - The nickname used for records is stored locally as well.
 
 The credential is injected at runtime by the gitignored `wasm/web/neon-config.js`. Never commit it. If a credential is ever committed, rotate it immediately and remove it from git history.
@@ -621,6 +622,7 @@ wasm/
 +-- deploy_vercel.py               optional Vercel upload helper (not run by builds)
 +-- build_detached.py              detached-worktree build helper
 +-- vercel.json                    Vercel header configuration
++-- vercel/api/auth.js             same-origin Neon Auth relay for the public build
 +-- fragments/
 |   +-- fix_webgl.js               WebGL / GL driver patch
 |   +-- patch_ws.js                websocket patch
@@ -631,7 +633,7 @@ wasm/
     index.html                     landing page; loads neon-config.js -> db.js -> script.js
     script.js                      loader: config, IDB cache, chunk download, launch
     multiplayer.js                 room client: HTTP create/join + WS state relay
-    db.js                          leaderboard/account bridge (Neon HTTP or localStorage)
+    db.js                          leaderboard/account bridge (Neon HTTP/relay or localStorage)
     config_example.json            template -> config.json (gitignored)
     config.json                    local config, you create it (gitignored)
     neon-config.js                 local credential, you create it (gitignored)

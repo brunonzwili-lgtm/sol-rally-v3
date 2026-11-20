@@ -10,9 +10,18 @@
 
 
   const AUTH = 'https://ep-soft-truth-bbpw28eb.neonauth.c-15.us-east-1.aws.neon.tech/neondb/auth';
+  const AUTH_RELAY = '/api/auth';
   const CONN = String(globalThis.__SOLRALLY_NEON_CONN || '');
   const ORIGIN = (typeof window !== 'undefined' && window.location && window.location.origin)
     ? window.location.origin : 'http://localhost:8000';
+  const IS_LOCAL = /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:|$)/i.test(ORIGIN);
+
+  // Local runs talk to Neon Auth directly (localhost is an allowed origin).
+  // Deployed runs use the same-origin Vercel relay so the public site needs no
+  // credential and Neon still sees an allowed Origin header.
+  function authUrl(path) {
+    return IS_LOCAL ? (AUTH + '/' + path) : (AUTH_RELAY + '?path=' + encodeURIComponent(path));
+  }
 
   function loadSession() { try { const r = localStorage.getItem('solrally_session'); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
   function saveSession(s) { try { localStorage.setItem('solrally_session', JSON.stringify(s)); } catch (e) {} }
@@ -145,7 +154,7 @@ globalThis.refreshLeaderboardUI = function(track) {
   api.isSignedIn = function () { return !!session; };
   api.signOut = function () {
     session = null; clearSession(); globalThis.__solrallyWallet = ''; setStatus('Signed out.');
-    if (CONN) fetch(AUTH + '/sign-out', { method: 'POST', headers: { 'Origin': ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).catch(function(){});
+    if (CONN || !IS_LOCAL) fetch(authUrl('sign-out'), { method: 'POST', headers: { 'Origin': ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).catch(function(){});
   };
 
   api.registerAccount = function (name, email, password) {
@@ -156,8 +165,8 @@ globalThis.refreshLeaderboardUI = function(track) {
     if (!em) em = String(nick).toLowerCase().replace(/[^a-z0-9]/g, '') + '@solrally.local';
     if (!pw) pw = 'neon-solrally';
     if (pw.length < 4) pw = 'neon-solrally';
-    if (!CONN) return registerLocal(nick, em, pw);
-    return fetch(AUTH + '/sign-up/email', { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:em, password:pw, name:nick}) })
+    if (!CONN && IS_LOCAL) return registerLocal(nick, em, pw);
+    return fetch(authUrl('sign-up/email'), { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:em, password:pw, name:nick}) })
       .then(function (res) { return res.json().then(function (data) {
         if (data && data.user) {
           session = { nickname: nick, email: em, password: pw, account: data.user.id, token: data.token };
@@ -172,7 +181,7 @@ globalThis.refreshLeaderboardUI = function(track) {
         if (code === 'USER_ALREADY_EXISTS') { setResult(4); setStatus('That nickname is already taken.'); return { ok:false, reason:'name_taken' }; }
         setResult(8); setStatus('Registration failed: ' + ((data && data.message)?data.message:'')); return { ok:false, reason:'failed' };
       }); })
-      .catch(function (e) { setResult(8); setStatus('Registration failed: ' + String(e).slice(0,60)); return { ok:false, reason:'failed' }; });
+      .catch(function (e) { console.warn('Neon Auth relay failed; using local account:', e); return registerLocal(nick, em, pw); });
   };
 
   api.loginAccount = function (name, password, emailOverride) {
@@ -202,8 +211,8 @@ globalThis.refreshLeaderboardUI = function(track) {
     if (!pw) pw = 'neon-solrally';
     if (!email) email = String(nick).toLowerCase().replace(/[^a-z0-9]/g, '') + '@solrally.local';
     if (!email) { setResult(2); setStatus('No account found. Register first.'); return Promise.resolve({ ok:false, reason:'no_user' }); }
-    if (!CONN) return loginLocal(nick, pw);
-    return fetch(AUTH + '/sign-in/email', { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:email, password:pw}) })
+    if (!CONN && IS_LOCAL) return loginLocal(nick, pw);
+    return fetch(authUrl('sign-in/email'), { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:email, password:pw}) })
       .then(function (res) { return res.json().then(function (data) {
         if (data && data.user) {
           session = { nickname: nick, email: email, password: pw, account: data.user.id, token: data.token };
@@ -217,7 +226,7 @@ globalThis.refreshLeaderboardUI = function(track) {
         if (code === 'INVALID_EMAIL_OR_PASSWORD') { setResult(3); setStatus('Wrong password.'); return { ok:false, reason:'bad_password' }; }
         setResult(8); setStatus('Sign in failed: ' + ((data && data.message)?data.message:'')); return { ok:false, reason:'failed' };
       }); })
-      .catch(function (e) { setResult(8); setStatus('Sign in failed: ' + String(e).slice(0,60)); return { ok:false, reason:'failed' }; });
+      .catch(function (e) { console.warn('Neon Auth relay failed; using local account:', e); return loginLocal(nick, pw); });
   };
 
   api.leaderboardLines = function () {
