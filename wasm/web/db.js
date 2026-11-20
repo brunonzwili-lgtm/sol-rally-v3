@@ -95,6 +95,43 @@ globalThis.refreshLeaderboardUI = function(track) {
   function loadLB() { try { const r = localStorage.getItem(LB_KEY); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
   function saveLB(list) { try { localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch (e) {} }
 
+  // Accounts live in the same browser store when no Neon connection is
+  // configured. The public build intentionally ships without a credential,
+  // so registration and sign-in must work without reaching Neon Auth.
+  const ACCOUNTS_KEY = 'solrally_accounts';
+  function loadAccounts() { try { const r = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}'); return (r && typeof r === 'object') ? r : {}; } catch (e) { return {}; } }
+  function saveAccounts(accounts) { try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {} }
+
+  function registerLocal(nick, em, pw) {
+    const accounts = loadAccounts();
+    const key = String(nick).toLowerCase();
+    if (accounts[key]) { setResult(4); setStatus('That nickname is already taken.'); return Promise.resolve({ ok:false, reason:'name_taken' }); }
+    accounts[key] = { email: em, password: pw, createdAt: new Date().toISOString() };
+    saveAccounts(accounts);
+    session = { nickname: nick, email: em, password: pw, account: 'local:' + key, token: '' };
+    saveSession(session);
+    globalThis.__currentNickname = nick;
+    try { localStorage.setItem('solrally_last_nick', nick); } catch (e) {}
+    setResult(0); setStatus('Registered locally as ' + nick + '.');
+    return Promise.resolve({ ok:true });
+  }
+
+  function loginLocal(nick, pw) {
+    const accounts = loadAccounts();
+    const key = String(nick || '').toLowerCase();
+    const entry = accounts[key];
+    if (!entry) { setResult(2); setStatus('No account found. Register first.'); return Promise.resolve({ ok:false, reason:'no_user' }); }
+    const storedPw = (typeof entry === 'string') ? '' : (entry.password || '');
+    if (storedPw && pw && storedPw !== pw) { setResult(3); setStatus('Wrong password.'); return Promise.resolve({ ok:false, reason:'bad_password' }); }
+    const em = (typeof entry === 'string') ? entry : (entry.email || '');
+    session = { nickname: nick, email: em, password: pw || storedPw, account: 'local:' + key, token: '' };
+    saveSession(session);
+    globalThis.__currentNickname = nick;
+    try { localStorage.setItem('solrally_last_nick', nick); } catch (e) {}
+    setResult(0); setStatus('Signed in locally as ' + nick + '.');
+    return Promise.resolve({ ok:true });
+  }
+
   api.readCString = function (ptr) {
     let s = ''; const heap = (typeof HEAPU8 !== 'undefined') ? HEAPU8 : null; if (!heap) return '';
     for (let i = 0; heap[ptr + i] !== 0 && i < 4096; i++) s += String.fromCharCode(heap[ptr + i]);
@@ -108,7 +145,7 @@ globalThis.refreshLeaderboardUI = function(track) {
   api.isSignedIn = function () { return !!session; };
   api.signOut = function () {
     session = null; clearSession(); globalThis.__solrallyWallet = ''; setStatus('Signed out.');
-    fetch(AUTH + '/sign-out', { method: 'POST', headers: { 'Origin': ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).catch(function(){});
+    if (CONN) fetch(AUTH + '/sign-out', { method: 'POST', headers: { 'Origin': ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).catch(function(){});
   };
 
   api.registerAccount = function (name, email, password) {
@@ -119,6 +156,7 @@ globalThis.refreshLeaderboardUI = function(track) {
     if (!em) em = String(nick).toLowerCase().replace(/[^a-z0-9]/g, '') + '@solrally.local';
     if (!pw) pw = 'neon-solrally';
     if (pw.length < 4) pw = 'neon-solrally';
+    if (!CONN) return registerLocal(nick, em, pw);
     return fetch(AUTH + '/sign-up/email', { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:em, password:pw, name:nick}) })
       .then(function (res) { return res.json().then(function (data) {
         if (data && data.user) {
@@ -130,6 +168,7 @@ globalThis.refreshLeaderboardUI = function(track) {
           setResult(0); setStatus('Registered as ' + nick + '.'); return { ok:true };
         }
         const code = (data && data.code) ? data.code : '';
+        if (code === 'INVALID_ORIGIN') { return registerLocal(nick, em, pw); }
         if (code === 'USER_ALREADY_EXISTS') { setResult(4); setStatus('That nickname is already taken.'); return { ok:false, reason:'name_taken' }; }
         setResult(8); setStatus('Registration failed: ' + ((data && data.message)?data.message:'')); return { ok:false, reason:'failed' };
       }); })
@@ -163,6 +202,7 @@ globalThis.refreshLeaderboardUI = function(track) {
     if (!pw) pw = 'neon-solrally';
     if (!email) email = String(nick).toLowerCase().replace(/[^a-z0-9]/g, '') + '@solrally.local';
     if (!email) { setResult(2); setStatus('No account found. Register first.'); return Promise.resolve({ ok:false, reason:'no_user' }); }
+    if (!CONN) return loginLocal(nick, pw);
     return fetch(AUTH + '/sign-in/email', { method:'POST', headers:{'Content-Type':'application/json','Origin':ORIGIN}, body: JSON.stringify({email:email, password:pw}) })
       .then(function (res) { return res.json().then(function (data) {
         if (data && data.user) {
@@ -173,6 +213,7 @@ globalThis.refreshLeaderboardUI = function(track) {
           setResult(0); setStatus('Signed in as ' + nick + '.'); return { ok:true };
         }
         const code = (data && data.code) ? data.code : '';
+        if (code === 'INVALID_ORIGIN') { return loginLocal(nick, pw); }
         if (code === 'INVALID_EMAIL_OR_PASSWORD') { setResult(3); setStatus('Wrong password.'); return { ok:false, reason:'bad_password' }; }
         setResult(8); setStatus('Sign in failed: ' + ((data && data.message)?data.message:'')); return { ok:false, reason:'failed' };
       }); })

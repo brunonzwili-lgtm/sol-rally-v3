@@ -455,6 +455,8 @@ Put the resulting base URL into `wasm/web/config.json` as `multiplayer_url`. Fre
 - Lap records are written to a `race_results` table via the Neon serverless HTTP driver.
 - Guest laps are recorded, but filtered out of the public leaderboard display.
 - If no connection string is configured, writes fall back to `localStorage` and the game shows the local list.
+- With a configured connection, registration and sign-in use Neon Auth from the local development server.
+- Without one, including the public build, registration and sign-in keep the account in browser storage instead.
 - The nickname used for records is stored locally as well.
 
 The credential is injected at runtime by the gitignored `wasm/web/neon-config.js`. Never commit it. If a credential is ever committed, rotate it immediately and remove it from git history.
