@@ -128,6 +128,7 @@ void ListWidget::add()
         false);
 
     list_box->setAlternatingDarkness(m_properties[PROP_ALTERNATE_BG] == "true");
+    list_box->setRoomCards(m_properties[PROP_LIST_STYLE] == "roomcards");
     if (current_skin && current_skin->getSpriteBank())
     {
             list_box->setSpriteBank(current_skin->getSpriteBank());

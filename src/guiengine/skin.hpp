@@ -334,6 +334,12 @@ namespace GUIEngine
 
     public:
 
+        /** Draws a rounded room-card background for the Active Rooms list.
+         *  Kept public so the IRR list box can render cards without reaching
+         *  into the private 9-slice helper. */
+        void drawRoomCardBackground(const core::rect<s32>& rect, bool selected,
+                                    const core::rect<s32>* clipRect = NULL);
+
         // dirty way to have dialogs that zoom in
         bool m_dialog;
         float m_dialog_size;
@@ -347,6 +353,8 @@ namespace GUIEngine
 
         void resetBackgroundImage() { m_bg_image = NULL; }
         static video::SColor getColor(const std::string &name);
+        static void setConfigColor(const std::string &name,
+                                   const video::SColor &color);
         void renderSections(PtrVector<Widget>* within_vector=NULL);
         void drawBgImage();
         void drawBGFadeColor();

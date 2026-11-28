@@ -7,6 +7,8 @@
 
 #include "font/font_drawer.hpp"
 #include "graphics/2dutils.hpp"
+#include "guiengine/engine.hpp"
+#include "guiengine/skin.hpp"
 #include "IGUISkin.h"
 #include "IGUIEnvironment.h"
 #include "IVideoDriver.h"
@@ -35,6 +37,7 @@ CGUISTKListBox::CGUISTKListBox(IGUIEnvironment* environment, IGUIElement* parent
     HighlightWhenNotFocused(true)
 {
     m_alternating_darkness = false;
+    m_room_cards = false;
     #ifdef _DEBUG
     setDebugName("CGUISTKListBox");
     #endif
@@ -532,17 +535,37 @@ void CGUISTKListBox::draw()
         if (frameRect.LowerRightCorner.Y >= AbsoluteRect.UpperLeftCorner.Y &&
             frameRect.UpperLeftCorner.Y <= AbsoluteRect.LowerRightCorner.Y)
         {
-            if (m_alternating_darkness && i % 2 != 0)
+            if (m_room_cards)
             {
-                video::SColor color(0);
-                color.setAlpha(30);
-                GL32_draw2DRectangle(color, frameRect, &clientClip);
+                core::rect<s32> cardRect = frameRect;
+                cardRect.UpperLeftCorner.X += 4;
+                cardRect.LowerRightCorner.X -= 6;
+                cardRect.UpperLeftCorner.Y += 2;
+                cardRect.LowerRightCorner.Y -= 2;
+                GUIEngine::getSkin()->drawRoomCardBackground(
+                    cardRect, i == Selected && hl, &clientClip);
             }
-            if (i == Selected && hl)
-                skin->draw2DRectangle(this, skin->getColor(EGDC_HIGH_LIGHT), frameRect, &clientClip);
+            else
+            {
+                if (m_alternating_darkness && i % 2 != 0)
+                {
+                    video::SColor color(0);
+                    color.setAlpha(30);
+                    GL32_draw2DRectangle(color, frameRect, &clientClip);
+                }
+                if (i == Selected && hl)
+                    skin->draw2DRectangle(this, skin->getColor(EGDC_HIGH_LIGHT), frameRect, &clientClip);
+            }
 
             core::rect<s32> textRect = frameRect;
-            
+            if (m_room_cards)
+            {
+                textRect.UpperLeftCorner.X += 8;
+                textRect.LowerRightCorner.X -= 12;
+                textRect.UpperLeftCorner.Y += 2;
+                textRect.LowerRightCorner.Y -= 2;
+            }
+
             if (!ScrollBar->isVisible())
                 textRect.LowerRightCorner.X = textRect.LowerRightCorner.X - skin->getSize(EGDS_SCROLLBAR_SIZE);
 

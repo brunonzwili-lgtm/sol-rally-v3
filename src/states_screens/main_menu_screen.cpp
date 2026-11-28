@@ -18,6 +18,9 @@
 #define DEBUG_MENU_ITEM 0
 
 #include "states_screens/main_menu_screen.hpp"
+#include "states_screens/multiplayer_browser.hpp"
+#include "states_screens/multiplayer_create.hpp"
+#include "states_screens/multiplayer_lobby.hpp"
 #include "states_screens/multiplayer_room.hpp"
 #include "states_screens/night_leaderboard.hpp"
 
@@ -58,6 +61,10 @@
 #include "states_screens/options/options_screen_general.hpp"
 #include "states_screens/state_manager.hpp"
 #include "states_screens/options/user_screen.hpp"
+#include "utils/night_bridge.hpp"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #if DEBUG_MENU_ITEM
 #include "states_screens/feature_unlocked.hpp"
 #include "states_screens/grand_prix_lose.hpp"
@@ -158,7 +165,8 @@ void MainMenuScreen::init()
             b->setLabelColor(menu_white);
         }
     }
-    const char* strip_buttons[] = {"options", "achievements", "night_leaderboard", "about", "quit"};
+    const char* strip_buttons[] = {"options", "achievements", "night_leaderboard",
+                                   "kart_market", "about", "quit"};
     for (const char* id : strip_buttons)
     {
         if (IconButtonWidget* b = getWidget<IconButtonWidget>(id))
@@ -292,6 +300,12 @@ void MainMenuScreen::onUpdate(float delta)
 #ifndef SERVER_ONLY
     NewsManager::get()->joinDownloadThreadIfExit();
 
+    // Sign-in (or a nickname edit in the account overlay) can finish while
+    // this menu is on top. Adopt it here so the name below updates on the very
+    // next frame without the player having to open any other screen.
+    if (NightBridge::consumePrivySignIn())
+        NightBridge::adoptSignedInIdentity();
+
     // The player can rename themselves on the user screen, which is pushed on
     // top of this menu without popping it -- so init() does not run again and
     // the label would keep showing the old name. Re-read it when it changes.
@@ -420,12 +434,51 @@ void MainMenuScreen::onUpdate(float delta)
 
 // ----------------------------------------------------------------------------
 
+namespace
+{
+/** Open (or reuse) the single Online Multiplayer screen. Landing, browsing,
+ *  room creation, kart choice, lobby and results are all sub-views of it. */
+void openMultiplayerBrowser()
+{
+    NetworkConfig::get()->unsetNetworking();
+    MultiplayerLobby* lobby = MultiplayerLobby::getShared();
+
+    if (dynamic_cast<MultiplayerLobby*>(GUIEngine::getCurrentScreen()) == NULL)
+        lobby->push();
+}
+
+/** Legacy bridge hooks resolve to the same screen. */
+void openMultiplayerCreate() { openMultiplayerBrowser(); }
+void openMultiplayerRoom()   { openMultiplayerBrowser(); }
+}
+
+#ifdef __EMSCRIPTEN__
+extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayer()
+{
+    openMultiplayerBrowser();
+}   // solrallyOpenMultiplayer
+
+/** Direct bridge hook for verifying the lobby without a real click. */
+extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayerLobby()
+{
+    openMultiplayerRoom();
+}   // solrallyOpenMultiplayerLobby
+
+extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayerCreate()
+{
+    openMultiplayerCreate();
+}   // solrallyOpenMultiplayerCreate
+#endif
+
+// ----------------------------------------------------------------------------
+
 void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
                                    const int playerID)
 {
 #ifndef SERVER_ONLY
     if(name=="user-id")
     {
+        NightBridge::hideKartMarketOverlay();
         UserScreen::getInstance()->push();
         return;
     }
@@ -438,6 +491,11 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     // ---- A ribbon icon was clicked
     std::string selection =
         ribbon->getSelectionIDString(PLAYER_ID_GAME_MASTER);
+
+    // Any other main-menu destination takes over the screen, so the DOM
+    // marketplace must not keep covering it.
+    if (selection != "kart_market")
+        NightBridge::hideKartMarketOverlay();
 
     /*
     if (selection == "story")
@@ -596,11 +654,9 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     }
     else if (selection == "multiplayer")
     {
-        // Sol Rally: the main-menu Multiplayer button opens the room browser
-        // backed by the Cloudflare Worker instead of local splitscreen.
-        NetworkConfig::get()->unsetNetworking();
-        MultiplayerRoom* room = new MultiplayerRoom();
-        room->push();
+        // Sol Rally: Online Multiplayer opens the server browser. Create is
+        // available from that screen's Create room button.
+        openMultiplayerBrowser();
     }
     else if (selection == "options")
     {
@@ -615,6 +671,13 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     {
         NightLeaderboard *lb = new NightLeaderboard();
         lb->push();
+    }
+    else if (selection == "kart_market")
+    {
+        // Cards live in a DOM overlay so the seven racers can be shown with
+        // their real icons. Sign-in and purchases open an in-panel checkout
+        // iframe; the player never follows a link out of the game.
+        NightBridge::showKartMarketOverlay();
     }
     else if (selection == "about")
     {
@@ -727,6 +790,9 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
 
 void MainMenuScreen::tearDown()
 {
+    // The marketplace belongs to the main menu only; never leave its DOM
+    // overlay covering a race or the multiplayer lobby.
+    NightBridge::hideKartMarketOverlay();
 }   // tearDown
 
 // ----------------------------------------------------------------------------

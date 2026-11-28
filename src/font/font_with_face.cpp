@@ -578,6 +578,7 @@ void FontWithFace::render(const std::vector<gui::GlyphLayout>& gl,
         font_settings->useColoredBorder() : false;
     const float scale = (font_settings ? font_settings->getScale() : 1.0f)
                      * getNativeScalingFactor();
+    const float slant = font_settings ? font_settings->getSlant() : 0.0f;
     const float shadow = font_settings ? font_settings->useShadow() : false;
 
     if (shadow)
@@ -827,7 +828,7 @@ void FontWithFace::render(const std::vector<gui::GlyphLayout>& gl,
                     if (x_delta == 0 || y_delta == 0) continue;
                     FontDrawer::addGlyph(texture, dest + core::position2d<float>
                         (float(x_delta), float(y_delta)), source, clip,
-                        border_color);
+                        border_color, slant);
                 }
             }
         }
@@ -890,7 +891,7 @@ void FontWithFace::render(const std::vector<gui::GlyphLayout>& gl,
             else
             {
                 FontDrawer::addGlyph(texture, dest, source, clip,
-                    is_colored ? white.data() : title_colors.data());
+                    is_colored ? white.data() : title_colors.data(), slant);
             }
         }
         else
@@ -910,7 +911,7 @@ void FontWithFace::render(const std::vector<gui::GlyphLayout>& gl,
                 else if (is_colored)
                     single_color = video::SColor(-1);
                 FontDrawer::addGlyph(texture, dest, source, clip,
-                    single_color);
+                    single_color, slant);
             }
         }
     }

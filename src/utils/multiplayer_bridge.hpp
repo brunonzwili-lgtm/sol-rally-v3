@@ -20,7 +20,7 @@
  *
  *  JavaScript side (wasm/web/multiplayer.js) owns:
  *    globalThis.__stkMpUiVersion / __stkMpUiBlob -> room screen snapshot
- *    globalThis.__stkMpStart  = {track, laps}  -> consumed to launch a race
+ *    globalThis.__stkMpStart  = {track, laps, kart} -> consumed to launch a race
  *    globalThis.__stkMpBuf    = flat Float32 array of remote kart states
  *    globalThis.solrallyMp.publishLocalState(...) -> receives our state
  *
@@ -42,14 +42,52 @@ public:
                          int laps);
     static void uiJoin(const std::string& code, const std::string& name,
                        const std::string& quality);
+
+    /** Full room creation used by the unified multiplayer screen. */
+    static void uiCreateRoom(const std::string& name,
+                             const std::string& room_name, bool is_public,
+                             int max_players, const std::string& track,
+                             const std::string& quality, int laps,
+                             bool auto_start, const std::string& kart,
+                             const std::string& identity);
+    static void uiJoinRoom(const std::string& code, const std::string& name,
+                           const std::string& quality,
+                           const std::string& identity);
+    static void uiQuickJoin(const std::string& name, const std::string& quality,
+                            const std::string& identity);
+    static void uiJoinSelected(const std::string& code, const std::string& name,
+                               const std::string& quality,
+                               const std::string& identity);
+    static void uiSetKart(const std::string& kart);
+    static void uiSetTrack(const std::string& track, int laps);
     static void uiSetReady();
     static void uiStartRace();
+    static void uiRematch();
+    static void uiCloseRoom();
+    static void uiCopyCode();
+    static void uiShareLink();
     static void uiLeaveRoom();
+
+    /** Ask JS for the open-room list (Find Game screen). */
+    static void uiBrowse();
+
+    /** Room code from an invitation link (?room=CODE), if any. */
+    static std::string getInviteCode();
 
     /** Copy the current room snapshot out of JS. Returns true only when the
      *  version changed since the last call, so callers can avoid rebuilding
      *  widgets on every frame. On native this always returns false. */
     static bool pollRoomUi(std::string& out);
+
+    /** Copy the server-browser snapshot out of JS. */
+    static bool pollBrowserUi(std::string& out);
+
+    /** Read whether JS reports an active room without consuming the snapshot. */
+    static bool roomUiInRoom();
+
+    /** Remember the kart chosen in the multiplayer kart-selection screen. */
+    static void setLocalKart(const std::string& ident);
+    static std::string getLocalKart();
 
     /** Drop remote ghosts and the pending race request (used on leave). */
     static void resetRace();

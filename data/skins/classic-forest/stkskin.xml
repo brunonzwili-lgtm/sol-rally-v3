@@ -239,6 +239,53 @@ Here you can configure advanced theming rules for this skin
     left_border="10" right_border="10" top_border="10" bottom_border="10"
     hborder_out_portion="1.0" vborder_out_portion="1.0" />
     
+<!-- Dedicated dark Create Room panel with an orange glow; only used by the in-game online room creator. -->
+<element type="create_panel" common="y" image="create_panel.png"
+      left_border="26" right_border="26" top_border="26" bottom_border="26"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0.0" vborder_out_portion="0.0"
+      h_inner_padding="0" v_inner_padding="0" />
+
+<!-- Create Room form controls: dark grey rounded fields and selectors. -->
+<element type="input_field" common="y" image="input_field.png"
+      left_border="20" right_border="20" top_border="20" bottom_border="20"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0.0" vborder_out_portion="0.0"
+      h_inner_padding="0" v_inner_padding="0" />
+<element type="input_spinner" state="neutral" common="y" image="input_spinner.png"
+      left_border="20" right_border="20" top_border="20" bottom_border="20"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0.0" vborder_out_portion="0.0" />
+<element type="input_spinner" state="focused" common="y" image="input_spinner_focus.png"
+      left_border="20" right_border="20" top_border="20" bottom_border="20"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0.0" vborder_out_portion="0.0" />
+<element type="input_spinner" state="deactivated" common="y" image="input_spinner_deactivated.png"
+      left_border="20" right_border="20" top_border="20" bottom_border="20"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0.0" vborder_out_portion="0.0" />
+
+<!-- Active Rooms premium controls and cards. -->
+<element type="primary_button" state="neutral" common="y" image="primary_button.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="primary_button" state="focused" common="y" image="primary_button_focus.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="primary_button" state="deactivated" common="y" image="primary_button_deactivated.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="secondary_button" state="neutral" common="y" image="secondary_button.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="secondary_button" state="focused" common="y" image="secondary_button_focus.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="secondary_button" state="deactivated" common="y" image="secondary_button_deactivated.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="roomcard" state="neutral" common="y" image="roomcard.png"
+      left_border="22" right_border="22" top_border="16" bottom_border="16"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="roomcard" state="focused" common="y" image="roomcard_focus.png"
+      left_border="22" right_border="22" top_border="16" bottom_border="16"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+
 <!--                   Colors                  -->
 <color type="text" state="neutral" r="0" g="0" b="0" />
 <color type="brighttext" state="neutral" r="0" g="160" b="70" />

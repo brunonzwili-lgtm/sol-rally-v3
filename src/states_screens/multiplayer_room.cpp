@@ -14,6 +14,12 @@
 #include <sstream>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
+MultiplayerRoom* MultiplayerRoom::s_instance = NULL;
+
 // ---------------------------------------------------------------------------
 MultiplayerRoom::MultiplayerRoom() : Screen("multiplayer_room.stkgui")
 {
@@ -30,6 +36,12 @@ MultiplayerRoom::MultiplayerRoom() : Screen("multiplayer_room.stkgui")
     m_leave = NULL;
     m_roster = NULL;
     m_status = NULL;
+
+    // GUIEngine::switchToScreen() only displays screens that are in its
+    // registry. Screens normally get here through ScreenSingleton::getInstance();
+    // this one is created directly by the main menu, so register it explicitly.
+    GUIEngine::addScreenToList(this);
+    s_instance = this;
 }   // MultiplayerRoom
 
 // ---------------------------------------------------------------------------
@@ -89,6 +101,12 @@ void MultiplayerRoom::init()
     }
     setStatus("Enter a name, then Create or Join a room.");
     refreshUi();
+
+    // Without an explicit focus this screen has no keyboard entry point.
+    if (m_create != NULL && m_create->isActivated())
+        m_create->setFocusForPlayer(PLAYER_ID_GAME_MASTER);
+    else if (m_name != NULL)
+        m_name->setFocusForPlayer(PLAYER_ID_GAME_MASTER);
 }   // init
 
 // ---------------------------------------------------------------------------
@@ -218,3 +236,24 @@ void MultiplayerRoom::eventCallback(GUIEngine::Widget* /*widget*/,
         MultiplayerBridge::uiLeaveRoom();
     }
 }   // eventCallback
+
+// ---------------------------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+/** Test/bridge hook: run the same handler a button press runs.
+ *  0=create 1=join 2=ready 3=start 4=leave 5=back */
+extern "C" void EMSCRIPTEN_KEEPALIVE solrallyMpAction(int action)
+{
+    const char* name = NULL;
+    switch (action)
+    {
+        case 0: name = "create"; break;
+        case 1: name = "join";   break;
+        case 2: name = "ready";  break;
+        case 3: name = "start";  break;
+        case 4: name = "leave";  break;
+        case 5: name = "back";   break;
+        default: return;
+    }
+    MultiplayerRoom::getShared()->eventCallback(NULL, std::string(name), 0);
+}   // solrallyMpAction
+#endif

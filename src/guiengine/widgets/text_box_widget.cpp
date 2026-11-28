@@ -21,7 +21,10 @@
 #include "guiengine/widgets/text_box_widget.hpp"
 #include "guiengine/widgets/CGUIEditBox.hpp"
 #include "utils/ptr_vector.hpp"
+#include "utils/string_utils.hpp"
 #include "utils/translation.hpp"
+
+#include <cstdlib>
 #include "utils/utf8/core.h"
 #include "utils/utf8.h"
 
@@ -117,7 +120,8 @@ void TextBoxWidget::add()
     // widget already exists.
     const stringw& text = Widget::getText();
 
-    m_element = new MyCGUIEditBox(text.c_str(), true /* border */, GUIEngine::getGUIEnv(),
+    const bool draw_border = m_properties[PROP_BORDER] != "false";
+    m_element = new MyCGUIEditBox(text.c_str(), draw_border, GUIEngine::getGUIEnv(),
                                   (m_parent ? m_parent : GUIEngine::getGUIEnv()->getRootGUIElement()),
                                   getNewID(), widget_size);
 
@@ -130,6 +134,18 @@ void TextBoxWidget::add()
     m_element->setTabOrder(m_id);
     m_element->setTabGroup(false);
     m_element->setTabStop(true);
+
+    if (!m_properties[PROP_PLACEHOLDER].empty())
+    {
+        ((MyCGUIEditBox*)m_element)->setPlaceholderText(
+            StringUtils::toWString(m_properties[PROP_PLACEHOLDER]));
+    }
+    if (!m_properties[PROP_MAX_LENGTH].empty())
+    {
+        const unsigned long limit = std::strtoul(
+            m_properties[PROP_MAX_LENGTH].c_str(), NULL, 10);
+        if (limit > 0) ((MyCGUIEditBox*)m_element)->setMax((u32)limit);
+    }
 }
 
 // -----------------------------------------------------------------------------

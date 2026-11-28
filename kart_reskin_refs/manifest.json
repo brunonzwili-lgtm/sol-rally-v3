@@ -1,0 +1,240 @@
+{
+  "tux": {
+    "engine.png": {
+      "width": 512,
+      "height": 512
+    },
+    "engine_gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "tux_body.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "tux_body_gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "tux_icon.png": {
+      "width": 128,
+      "height": 128
+    },
+    "tux_shadow.png": {
+      "width": 256,
+      "height": 256
+    },
+    "tuxkart.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "tuxkart_gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "wheel.png": {
+      "width": 512,
+      "height": 512
+    },
+    "wheel_gloss.png": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "nolok": {
+    "AAARH.png": {
+      "width": 128,
+      "height": 128
+    },
+    "Private-sphere.png": {
+      "width": 128,
+      "height": 128
+    },
+    "kart_mediumwheel_a_Albedo.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kart_mediumwheel_a_DirtMask.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kart_mediumwheel_a_Normal.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kart_mediumwheel_a_PbrData.png": {
+      "width": 512,
+      "height": 512
+    },
+    "nolok_Albedo.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "nolok_DirtMask.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "nolok_Normal.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "nolok_PbrData.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "nolok_window.png": {
+      "width": 16,
+      "height": 16
+    },
+    "nolokicon.png": {
+      "width": 128,
+      "height": 128
+    },
+    "nolokshadow.png": {
+      "width": 128,
+      "height": 128
+    }
+  },
+  "suzanne": {
+    "Wheel.diffuse.jpg": {
+      "width": 512,
+      "height": 512
+    },
+    "headLight.png": {
+      "width": 256,
+      "height": 128
+    },
+    "headLight_gloss.png": {
+      "width": 256,
+      "height": 128
+    },
+    "icon32.png": {
+      "width": 32,
+      "height": 32
+    },
+    "icon_large.png": {
+      "width": 128,
+      "height": 128
+    },
+    "kart.diffuse-gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kart.diffuse.png": {
+      "width": 512,
+      "height": 512
+    },
+    "shadow.png": {
+      "width": 128,
+      "height": 128
+    },
+    "suzanne_kart_colorizationMask.png": {
+      "width": 512,
+      "height": 512
+    }
+  },
+  "amanda": {
+    "amanda_icon.png": {
+      "width": 300,
+      "height": 300
+    },
+    "amanda_shadow.png": {
+      "width": 256,
+      "height": 256
+    },
+    "attachment.png": {
+      "width": 512,
+      "height": 256
+    },
+    "attachment_gloss.png": {
+      "width": 512,
+      "height": 256
+    },
+    "body.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "car.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "car_gloss.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "fender.png": {
+      "width": 512,
+      "height": 512
+    },
+    "fender_gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "motor.png": {
+      "width": 512,
+      "height": 512
+    },
+    "motor_gloss.png": {
+      "width": 512,
+      "height": 512
+    },
+    "wheel.png": {
+      "width": 512,
+      "height": 256
+    },
+    "wheel_gloss.png": {
+      "width": 512,
+      "height": 256
+    }
+  },
+  "kiki": {
+    "kiki_icon.png": {
+      "width": 128,
+      "height": 128
+    },
+    "Kiki_body.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kiki_hair_dif.png": {
+      "width": 512,
+      "height": 512
+    },
+    "Cloth_Kiki01.png": {
+      "width": 512,
+      "height": 512
+    },
+    "Eyes2.png": {
+      "width": 256,
+      "height": 256
+    },
+    "PenTablet.png": {
+      "width": 256,
+      "height": 256
+    },
+    "kiki_kart.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "kiki_kart_colormask.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "kiki_exhaust_spoiler.png": {
+      "width": 1024,
+      "height": 1024
+    },
+    "kiki_wheel.png": {
+      "width": 256,
+      "height": 256
+    },
+    "kiki_shadow.png": {
+      "width": 512,
+      "height": 512
+    },
+    "kiki_license_plate.png": {
+      "width": 256,
+      "height": 128
+    }
+  }
+}

@@ -4191,9 +4191,9 @@ void ServerLobby::setPlayerKarts(const NetworkString& ns, STKPeer* peer) const
             }
             else
             {
-                const KartProperties* tux_kp =
-                    kart_properties_manager->getKart("tux");
-                kart_data = KartData(tux_kp);
+                const KartProperties* default_kp =
+                    kart_properties_manager->getKart("emule");
+                kart_data = KartData(default_kp);
                 kart_data.m_kart_type = type;
             }
             player->setKartData(kart_data);

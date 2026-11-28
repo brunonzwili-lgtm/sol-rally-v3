@@ -721,6 +721,7 @@ namespace GUIEngine
         ScalableFont *g_outline_font;
         ScalableFont *g_large_font;
         ScalableFont *g_title_font;
+        ScalableFont *g_emphasis_font;
         ScalableFont* g_small_title_font;
         ScalableFont* g_tiny_title_font;
         ScalableFont *g_small_font;
@@ -1028,6 +1029,11 @@ namespace GUIEngine
             g_title_font->drop();
             g_title_font = NULL;
         }
+        if (g_emphasis_font)
+        {
+            g_emphasis_font->drop();
+            g_emphasis_font = NULL;
+        }
         if (g_small_title_font)
         {
             //delete g_small_title_font;
@@ -1170,6 +1176,12 @@ namespace GUIEngine
 
         ScalableFont* sfont2 = new ScalableFont(bold);
         g_title_font = sfont2;
+        // Bold, a touch larger and sheared: used by "Room name / Track /
+        // Texture pack" labels and the Create Room / Back buttons.
+        ScalableFont* sfont_emphasis = new ScalableFont(bold);
+        sfont_emphasis->setScale(1.12f);
+        sfont_emphasis->setSlant(0.18f);
+        g_emphasis_font = sfont_emphasis;
         ScalableFont* sfont3 = new ScalableFont(bold);
         sfont3->setScale(0.8f);
         g_small_title_font = sfont3;

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Signing in…</title>
+    <script src="/neon-config.js"></script>
+    <script src="/privy-config.js"></script>
+    <script src="/db.js?v=109"></script>
+    <style>
+      body {
+        margin: 0; height: 100vh; display: flex; align-items: center;
+        justify-content: center; background: #0b0b0b; color: #f5f5f5;
+        font-family: system-ui, -apple-system, sans-serif; text-align: center;
+      }
+      #msg { color: #ff7a1a; font-weight: 800; letter-spacing: 1px; }
+    </style>
+  </head>
+  <body>
+    <div id="msg">Completing sign-in…</div>
+    <script type="module">
+      import { init } from '/privy-auth.js?v=18';
+      init('callback');
+    </script>
+  </body>
+</html>

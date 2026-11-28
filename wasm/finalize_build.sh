@@ -21,8 +21,13 @@ python3 - "$WEB/solrally.js" <<'PY'
 import re, sys
 p = sys.argv[1]
 s = open(p).read()
-s = re.sub(r'wasmBinaryFile\s*=\s*["]solrally\.wasm["]', 'wasmBinaryFile="solrally.wasm"', s)
-s = re.sub(r'wasmBinaryFile\s*=\s*[\']solrally\.wasm[\']', "wasmBinaryFile='solrally.wasm'", s)
+# Emscripten emits wasmBinaryFile="supertuxkart.wasm" (the CMake target name),
+# but the shipped filename is solrally.wasm. Accept either name so this stays
+# correct even if a future build already uses the shipped name.
+s = re.sub(r'wasmBinaryFile\s*=\s*"(?:supertuxkart|solrally)\.wasm"',
+           'wasmBinaryFile="solrally.wasm"', s)
+s = re.sub(r"wasmBinaryFile\s*=\s*'(?:supertuxkart|solrally)\.wasm'",
+           "wasmBinaryFile='solrally.wasm'", s)
 open(p, 'w').write(s)
 PY
 

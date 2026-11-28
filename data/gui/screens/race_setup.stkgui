@@ -10,11 +10,11 @@
             <spacer height="15%" width="25"/>
             <ribbon x="2%" y="15%" id="difficulty" height="70%" width="96%" align="center">
                 <icon-button id="novice" width="128" height="128" icon="gui/icons/difficulty_easy.png"
-                        I18N="Difficulty" text="Testnet"/>
+                        I18N="Difficulty" text="Easy"/>
                 <icon-button id="intermediate" width="128" height="128" icon="gui/icons/difficulty_medium.png"
-                        I18N="Difficulty" text="Devnet"/>
+                        I18N="Difficulty" text="Difficult"/>
                 <icon-button id="expert" width="128" height="128" icon="gui/icons/difficulty_hard.png"
-                        I18N="Difficulty"  text="Mainnet"/>
+                        I18N="Difficulty"  text="Hard"/>
             </ribbon>
         </orangebox>
         <spacer height="2%" width="25"/>

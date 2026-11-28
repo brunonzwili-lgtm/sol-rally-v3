@@ -89,6 +89,18 @@ float ScalableFont::getScale() const
     return m_font_settings->getScale();
 }   // getScale
 
+// -----------------------------------------------------
+void ScalableFont::setSlant(float slant)
+{
+    m_font_settings->setSlant(slant);
+}   // setSlant
+
+// -----------------------------------------------------
+float ScalableFont::getSlant() const
+{
+    return m_font_settings->getSlant();
+}   // getSlant
+
 // ----------------------------------------------------------------------------
 core::dimension2d<u32> ScalableFont::getDimension(const wchar_t* text) const
 {

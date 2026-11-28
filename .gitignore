@@ -101,3 +101,6 @@ deploy/
 
 # Local-only Neon credentials. Never commit.
 wasm/web/neon-config.js
+
+# Wrangler local cache (account/colo fingerprints), not source.
+.wrangler/

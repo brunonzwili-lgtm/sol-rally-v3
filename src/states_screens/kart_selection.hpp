@@ -92,6 +92,11 @@ protected:
     /** Called when all players selected their kart */
     virtual void allPlayersDone();
 
+    /** Where to go once the kart commit above is done. Overridden by the
+      * Sol Rally online flow so it can open the room lobby instead of the
+      * normal race setup screen. */
+    virtual void afterKartsChosen();
+
     /** Called when number/order of karts changed, so that all will keep
      *  an up-to-date ID */
     void renumberKarts();

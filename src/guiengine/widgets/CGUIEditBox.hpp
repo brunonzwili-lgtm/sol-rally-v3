@@ -92,6 +92,9 @@ namespace GUIEngine
         //! Sets text justification
         virtual void setTextAlignment(EGUI_ALIGNMENT horizontal, EGUI_ALIGNMENT vertical);
 
+        //! Hint shown when the edit box is empty (does not become actual text).
+        void setPlaceholderText(const core::stringw& text) { m_placeholder = text; }
+
         //! called if an event happened.
         virtual bool OnEvent(const SEvent& event);
 
@@ -180,6 +183,8 @@ namespace GUIEngine
         EGUI_ALIGNMENT HAlign, VAlign;
 
         core::rect<s32> CurrentTextRect, FrameRect; // temporary values
+
+        core::stringw m_placeholder;
 
         s32 m_composing_start;
         s32 m_composing_end;

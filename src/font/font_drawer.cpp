@@ -85,7 +85,8 @@ void FontDrawer::addGlyph(video::ITexture* texture,
                           const core::rect<float>& dest_rect,
                           const core::rect<s32>& source_rect,
                           const core::rect<s32>* clip_rect,
-                          const video::SColor* color)
+                          const video::SColor* color,
+                          float slant)
 {
     if (clip_rect)
         g_clip.reset(new core::rect<s32>(*clip_rect));
@@ -105,6 +106,11 @@ void FontDrawer::addGlyph(video::ITexture* texture,
     glyph_data.resize(old_size + stride * 4);
     uint8_t* glyph_ptr = &glyph_data[old_size];
 
+    // Italic-like shear: shift only the top corners of the quad.
+    const float shear = slant * dest_rect.getHeight();
+    const float top_left_x = dest_rect.UpperLeftCorner.X + shear;
+    const float top_right_x = dest_rect.LowerRightCorner.X + shear;
+
     auto copy_glyph = [stride](const video::S3DVertex& v, uint8_t* glyph_ptr)
     {
         if (CVS->isGLSL())
@@ -123,12 +129,12 @@ void FontDrawer::addGlyph(video::ITexture* texture,
         source_rect.LowerRightCorner.Y / tex_h);
     copy_glyph(glyph, glyph_ptr);
     glyph = video::S3DVertex(
-        dest_rect.UpperLeftCorner.X, dest_rect.UpperLeftCorner.Y, 0, 0, 0, 0,
+        top_left_x, dest_rect.UpperLeftCorner.Y, 0, 0, 0, 0,
         color[0], source_rect.UpperLeftCorner.X / tex_w,
         source_rect.UpperLeftCorner.Y / tex_h);
     copy_glyph(glyph, glyph_ptr + stride);
     glyph = video::S3DVertex(
-        dest_rect.LowerRightCorner.X, dest_rect.UpperLeftCorner.Y, 0, 0, 0, 0,
+        top_right_x, dest_rect.UpperLeftCorner.Y, 0, 0, 0, 0,
         color[2], source_rect.LowerRightCorner.X / tex_w,
         source_rect.UpperLeftCorner.Y / tex_h);
     copy_glyph(glyph, glyph_ptr + stride * 2);

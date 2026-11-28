@@ -160,7 +160,9 @@ std::string AccountStore::currentNickname()
     EM_ASM({
         const buf = $0;
         const api = globalThis.solrallyArkiv;
-        const nick = api ? (api.sessionNickname() || '') : '';
+        const nick = api
+            ? (api.sessionNickname() || globalThis.__currentNickname || '')
+            : (globalThis.__currentNickname || '');
         const enc = new TextEncoder();
         for (let i = 0; i < 256; i++) HEAPU8[buf + i] = 0;
         HEAPU8.set(enc.encode(nick), buf);

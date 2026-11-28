@@ -116,6 +116,14 @@ private:
      *  reached the menu yet. Cancel means "play as guest" then, not "exit". */
     bool m_is_first_screen;
 
+    /** Which OTP field the last "send code" click used, so "Verify code"
+     *  knows whether to call Privy's email or phone API. */
+    std::string m_pending_otp_type;
+
+    /** Read a textbox on this screen as a UTF-8 string; returns "" when the
+     *  widget is missing. */
+    std::string textValue(const char* id);
+
     void selectUser(int index);
     void makeEntryFieldsVisible();
     void login();
@@ -189,6 +197,10 @@ public:
     void setNewAccountData(bool online, bool auto_login,
                            const core::stringw &online_name="",
                            const core::stringw &password="");
+
+    /** Close this screen when the HTML account overlay asks to leave. */
+    void closeFromOverlay();
+
     void loginSuccessful();
     void loginError(const irr::core::stringw &error_message, bool clear_password);
     void logoutSuccessful();

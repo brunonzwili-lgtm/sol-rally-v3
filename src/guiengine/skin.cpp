@@ -58,6 +58,19 @@ using namespace gui;
 
 const bool ID_DEBUG = false;
 
+// Custom button styles used by the in-game Sol Rally screens. The XML parser
+// stores the same "style" attribute for buttons, icon buttons and lists.
+static std::string buttonRenderType(const GUIEngine::Widget* w)
+{
+    if (w == NULL) return "button";
+    const std::map<GUIEngine::Property, std::string>::const_iterator it =
+        w->m_properties.find(GUIEngine::PROP_BUTTON_STYLE);
+    if (it == w->m_properties.end()) return "button";
+    if (it->second == "primary") return "primary_button";
+    if (it->second == "secondary") return "secondary_button";
+    return "button";
+}   // buttonRenderType
+
 /**
  * Small utility to read config file info from a XML file.
  */
@@ -1004,6 +1017,19 @@ X##_yflip.LowerRightCorner.Y = w->m_skin_dest_y + \
 }   // drawBoxFromStretchableTexture
 
 // ----------------------------------------------------------------------------
+void Skin::drawRoomCardBackground(const core::recti &rect, bool selected,
+                                  const core::recti* clipRect)
+{
+#ifndef SERVER_ONLY
+    BoxRenderParams& params = SkinConfig::m_render_params[selected
+        ? "roomcard::focused" : "roomcard::neutral"];
+    if (params.getImage() == NULL) return;
+    SkinWidgetContainer container;
+    drawBoxFromStretchableTexture(&container, rect, params, false, clipRect);
+#endif
+}   // drawRoomCardBackground
+
+// ----------------------------------------------------------------------------
 /**
  * @param focused whether this element is focus by the master player (focus
  *  for other players is not supported)
@@ -1011,6 +1037,11 @@ X##_yflip.LowerRightCorner.Y = w->m_skin_dest_y + \
 void Skin::drawButton(Widget* w, const core::recti &rect,
                       const bool pressed, const bool focused)
 {
+    const std::string button_type = buttonRenderType(w);
+    const std::string neutral_key = button_type + "::neutral";
+    const std::string focused_key = button_type + "::focused";
+    const std::string inactive_key = button_type + "::deactivated";
+
     // if within an appearing dialog, grow
     if (m_dialog && m_dialog_size < 1.0f && w->m_parent != NULL &&
         w->m_parent->getType() == gui::EGUIET_WINDOW)
@@ -1036,19 +1067,19 @@ void Skin::drawButton(Widget* w, const core::recti &rect,
         if (w->m_deactivated)
         {
             drawBoxFromStretchableTexture(w, sized_rect,
-                                SkinConfig::m_render_params["button::deactivated"],
+                                SkinConfig::m_render_params[inactive_key],
                                 w->m_deactivated);
         }
         else if (focused)
         {
             drawBoxFromStretchableTexture(w, sized_rect,
-                                SkinConfig::m_render_params["button::focused"],
+                                SkinConfig::m_render_params[focused_key],
                                 w->m_deactivated);
         }
         else
         {
             drawBoxFromStretchableTexture(w, sized_rect,
-                                SkinConfig::m_render_params["button::neutral"],
+                                SkinConfig::m_render_params[neutral_key],
                                 w->m_deactivated);
         }   // if not deactivated or focused
     }
@@ -1057,19 +1088,19 @@ void Skin::drawButton(Widget* w, const core::recti &rect,
         if (w->m_deactivated)
         {
             drawBoxFromStretchableTexture(w, rect,
-                                SkinConfig::m_render_params["button::deactivated"],
+                                SkinConfig::m_render_params[inactive_key],
                                 w->m_deactivated);
         }
         else if (focused)
         {
             drawBoxFromStretchableTexture(w, rect,
-                                SkinConfig::m_render_params["button::focused"],
+                                SkinConfig::m_render_params[focused_key],
                                 w->m_deactivated);
         }
         else
         {
             drawBoxFromStretchableTexture(w, rect,
-                                SkinConfig::m_render_params["button::neutral"],
+                                SkinConfig::m_render_params[neutral_key],
                                 w->m_deactivated);
         }   // if not deactivated or focused
     }   // not within an appearing dialog
@@ -1236,6 +1267,12 @@ SColor Skin::getColor(const std::string &name)
 {
     return SkinConfig::m_colors[name];
 }   // getColor
+
+// ----------------------------------------------------------------------------
+void Skin::setConfigColor(const std::string &name, const SColor &color)
+{
+    SkinConfig::m_colors[name] = color;
+}   // setConfigColor
 
 // ----------------------------------------------------------------------------
 void Skin::drawRibbon(const core::recti &rect, Widget* widget,
@@ -1714,6 +1751,15 @@ void Skin::drawSpinnerBody(const core::recti &rect, Widget* widget,
         }
     }
 
+    // Create Room selectors use a dark rounded input-style skin instead of
+    // the shared game spinner art.
+    if (widget->m_properties[PROP_BUTTON_STYLE] == "input")
+    {
+        const std::string state = widget->m_deactivated ? "deactivated" :
+                                  ((focused || pressed) ? "focused" : "neutral");
+        params = &SkinConfig::m_render_params["input_spinner::" + state];
+    }
+
     for (unsigned i = 1; i < MAX_PLAYER_COUNT + 1; i++)
     {
         if (widget->isFocusedForPlayer(i - 1))
@@ -1933,6 +1979,18 @@ void Skin::drawIconButton(const core::recti &rect, Widget* widget,
     }
 
     IconButtonWidget* icon_widget = (IconButtonWidget*) widget;
+
+    // Styled icon buttons (Refresh / Back in Active Rooms) get a 9-slice
+    // button background behind their transparent icon artwork.
+    if (!widget->m_properties[PROP_BUTTON_STYLE].empty())
+    {
+        const std::string button_type = buttonRenderType(widget);
+        const std::string state = widget->m_deactivated ? "deactivated" :
+                                  (mark_focused ? "focused" : "neutral");
+        drawBoxFromStretchableTexture(widget, sized_rect,
+            SkinConfig::m_render_params[button_type + "::" + state],
+            widget->m_deactivated);
+    }
 
     if (icon_widget->hasTooltip())
     {
@@ -2189,7 +2247,22 @@ void Skin::renderSections(PtrVector<Widget>* within_vector)
         {
             if (widget.m_show_bounding_box && widget.isVisible())
             {
-                if (widget.m_orange_border)
+                if (widget.m_create_panel)
+                {
+                    core::recti rect(widget.m_x, widget.m_y,
+                                     widget.m_x + widget.m_w,
+                                     widget.m_y + widget.m_h );
+                    const bool input_style =
+                        widget.m_properties[PROP_BUTTON_STYLE] == "input";
+                    const auto panel = SkinConfig::m_render_params.find(
+                        input_style ? "input_field::neutral"
+                                    : "create_panel::neutral");
+                    drawBoxFromStretchableTexture(&widget, rect,
+                      panel != SkinConfig::m_render_params.end()
+                      ? panel->second
+                      : SkinConfig::m_render_params["orange_section::neutral"]);
+                }
+                else if (widget.m_orange_border)
                 {
                     core::recti rect(widget.m_x, widget.m_y,
                                      widget.m_x + widget.m_w,

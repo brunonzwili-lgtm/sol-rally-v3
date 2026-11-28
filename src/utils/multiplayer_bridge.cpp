@@ -11,6 +11,7 @@
 #include "utils/multiplayer_bridge.hpp"
 
 #include "config/player_manager.hpp"
+#include "config/user_config.hpp"
 #include "input/device_manager.hpp"
 #include "input/input_device.hpp"
 #include "input/input_manager.hpp"
@@ -46,11 +47,17 @@ static std::map<int, int>  s_server_to_world;   // server id -> world kart id
 static std::map<int, float> s_last_seen;        // server id -> world time
 static float s_state_buf[MP_MAX_KARTS * MP_STRIDE];
 static char  s_track_buf[128];
+static char  s_kart_buf[64];
 static char  s_ui_buf[16384];
+static char  s_browser_buf[16384];
 static int   s_ui_version = -1;
+static int   s_browser_version = -1;
+static std::string s_local_kart;
 static bool  s_active = false;
 static int   s_next_world_id = 1;
 static int   s_frame = 0;
+static int   s_last_lap = 0;
+static bool  s_finish_sent = false;
 
 // ---------------------------------------------------------------------------
 void MultiplayerBridge::uiCreate(const std::string& name, int max_players,
@@ -86,6 +93,105 @@ void MultiplayerBridge::uiJoin(const std::string& code, const std::string& name,
 }   // uiJoin
 
 // ---------------------------------------------------------------------------
+void MultiplayerBridge::uiCreateRoom(const std::string& name,
+                                     const std::string& room_name,
+                                     bool is_public, int max_players,
+                                     const std::string& track,
+                                     const std::string& quality, int laps,
+                                     bool auto_start, const std::string& kart,
+                                     const std::string& identity)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiCreateRoom)
+            api.uiCreateRoom(api.readCString($0), api.readCString($1), $2, $3,
+                             api.readCString($4), api.readCString($5), $6, $7,
+                             api.readCString($8), api.readCString($9));
+    }, (int)name.c_str(), (int)room_name.c_str(), is_public ? 1 : 0,
+       max_players, (int)track.c_str(), (int)quality.c_str(), laps,
+       auto_start ? 1 : 0, (int)kart.c_str(), (int)identity.c_str());
+#else
+    (void)name; (void)room_name; (void)is_public; (void)max_players;
+    (void)track; (void)quality; (void)laps; (void)auto_start;
+    (void)kart; (void)identity;
+#endif
+}   // uiCreateRoom
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiJoinRoom(const std::string& code,
+                                   const std::string& name,
+                                   const std::string& quality,
+                                   const std::string& identity)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiJoinRoom)
+            api.uiJoinRoom(api.readCString($0), api.readCString($1),
+                           api.readCString($2), api.readCString($3));
+    }, (int)code.c_str(), (int)name.c_str(), (int)quality.c_str(),
+       (int)identity.c_str());
+#else
+    (void)code; (void)name; (void)quality; (void)identity;
+#endif
+}   // uiJoinRoom
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiQuickJoin(const std::string& name,
+                                    const std::string& quality,
+                                    const std::string& identity)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiQuickJoin)
+            api.uiQuickJoin(api.readCString($0), api.readCString($1), api.readCString($2));
+    }, (int)name.c_str(), (int)quality.c_str(), (int)identity.c_str());
+#else
+    (void)name; (void)quality; (void)identity;
+#endif
+}   // uiQuickJoin
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiJoinSelected(const std::string& code,
+                                       const std::string& name,
+                                       const std::string& quality,
+                                       const std::string& identity)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiJoinSelected)
+            api.uiJoinSelected(api.readCString($0), api.readCString($1),
+                               api.readCString($2), api.readCString($3));
+    }, (int)code.c_str(), (int)name.c_str(), (int)quality.c_str(),
+       (int)identity.c_str());
+#else
+    (void)code; (void)name; (void)quality; (void)identity;
+#endif
+}   // uiJoinSelected
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiSetKart(const std::string& kart)
+{
+    setLocalKart(kart);
+}   // uiSetKart
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiSetTrack(const std::string& track, int laps)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiSetTrack) api.uiSetTrack(api.readCString($0), $1);
+    }, (int)track.c_str(), laps);
+#else
+    (void)track; (void)laps;
+#endif
+}   // uiSetTrack
+
+// ---------------------------------------------------------------------------
 void MultiplayerBridge::uiSetReady()
 {
 #ifdef __EMSCRIPTEN__
@@ -108,6 +214,50 @@ void MultiplayerBridge::uiStartRace()
 }   // uiStartRace
 
 // ---------------------------------------------------------------------------
+void MultiplayerBridge::uiRematch()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiRematch) api.uiRematch();
+    });
+#endif
+}   // uiRematch
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiCloseRoom()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiCloseRoom) api.uiCloseRoom();
+    });
+#endif
+}   // uiCloseRoom
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiCopyCode()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiCopyCode) api.uiCopyCode();
+    });
+#endif
+}   // uiCopyCode
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiShareLink()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiShareLink) api.uiShareLink();
+    });
+#endif
+}   // uiShareLink
+
+// ---------------------------------------------------------------------------
 void MultiplayerBridge::uiLeaveRoom()
 {
 #ifdef __EMSCRIPTEN__
@@ -118,6 +268,36 @@ void MultiplayerBridge::uiLeaveRoom()
 #endif
     resetRace();
 }   // uiLeaveRoom
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::uiBrowse()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.uiBrowse) api.uiBrowse();
+    });
+#endif
+}   // uiBrowse
+
+// ---------------------------------------------------------------------------
+std::string MultiplayerBridge::getInviteCode()
+{
+#ifdef __EMSCRIPTEN__
+    char buf[64];
+    for (int i = 0; i < 64; i++) buf[i] = 0;
+    EM_ASM({
+        const buf = $0;
+        const code = globalThis.__stkMpInviteCode || '';
+        const enc = new TextEncoder();
+        const bytes = enc.encode(code);
+        HEAPU8.set(bytes.subarray(0, Math.min(bytes.length, 63)), buf);
+    }, (int)buf);
+    return std::string(buf);
+#else
+    return std::string();
+#endif
+}   // getInviteCode
 
 // ---------------------------------------------------------------------------
 bool MultiplayerBridge::pollRoomUi(std::string& out)
@@ -144,6 +324,61 @@ bool MultiplayerBridge::pollRoomUi(std::string& out)
 }   // pollRoomUi
 
 // ---------------------------------------------------------------------------
+bool MultiplayerBridge::pollBrowserUi(std::string& out)
+{
+#ifdef __EMSCRIPTEN__
+    const int version = EM_ASM_INT({ return globalThis.__stkMpBrowserVersion || 0; });
+    if (version == s_browser_version) return false;
+    s_browser_version = version;
+
+    EM_ASM({
+        const buf = $0;
+        const txt = globalThis.__stkMpBrowserBlob || '';
+        const enc = new TextEncoder();
+        for (let i = 0; i < 16384; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(txt), buf);
+    }, (int)s_browser_buf);
+
+    out = std::string(s_browser_buf);
+    return true;
+#else
+    (void)out;
+    return false;
+#endif
+}   // pollBrowserUi
+
+// ---------------------------------------------------------------------------
+bool MultiplayerBridge::roomUiInRoom()
+{
+#ifdef __EMSCRIPTEN__
+    return EM_ASM_INT({
+        const lines = (globalThis.__stkMpUiBlob || '').split(String.fromCharCode(10));
+        return lines.length > 8 && lines[8] === '1' ? 1 : 0;
+    }) != 0;
+#else
+    return false;
+#endif
+}   // roomUiInRoom
+
+// ---------------------------------------------------------------------------
+void MultiplayerBridge::setLocalKart(const std::string& ident)
+{
+    s_local_kart = ident;
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.solrallyMp;
+        if (api && api.setMyKart) api.setMyKart(api.readCString($0));
+    }, (int)s_local_kart.c_str());
+#endif
+}   // setLocalKart
+
+// ---------------------------------------------------------------------------
+std::string MultiplayerBridge::getLocalKart()
+{
+    return s_local_kart;
+}   // getLocalKart
+
+// ---------------------------------------------------------------------------
 void MultiplayerBridge::resetRace()
 {
 #ifdef __EMSCRIPTEN__
@@ -162,6 +397,8 @@ void MultiplayerBridge::resetRace()
     s_server_to_world.clear();
     s_last_seen.clear();
     s_next_world_id = 1;
+    s_last_lap = 0;
+    s_finish_sent = false;
 }   // resetRace
 
 // ---------------------------------------------------------------------------
@@ -169,22 +406,35 @@ void MultiplayerBridge::pollStartRequest()
 {
 #ifdef __EMSCRIPTEN__
     // Returns the requested lap count, or 0 when there is no pending request.
-    // The track name is UTF-8 copied into s_track_buf through HEAPU8.
+    // The track and kart names are UTF-8 copied into C++ buffers through
+    // HEAPU8. The kart comes from the authoritative server roster, so a guest
+    // that only changed karts through JS still launches with the right model.
     int laps = EM_ASM_INT({
         const req = globalThis.__stkMpStart;
         if (!req || !req.track) return 0;
-        const bytes = new TextEncoder().encode(String(req.track));
-        const ptr = $0;
-        const n = Math.min(bytes.length, 127);
-        for (let i = 0; i < n; i++) HEAPU8[ptr + i] = bytes[i];
-        HEAPU8[ptr + n] = 0;
+        const enc = new TextEncoder();
+        const track = enc.encode(String(req.track));
+        const kart = enc.encode(String(req.kart || globalThis.__stkMpMyKart || ''));
+        const tptr = $0;
+        const tn = Math.min(track.length, 127);
+        for (let i = 0; i < tn; i++) HEAPU8[tptr + i] = track[i];
+        HEAPU8[tptr + tn] = 0;
+        const kptr = $1;
+        const kn = Math.min(kart.length, 63);
+        for (let i = 0; i < kn; i++) HEAPU8[kptr + i] = kart[i];
+        HEAPU8[kptr + kn] = 0;
         globalThis.__stkMpStart = null;
         return Math.max(1, (req.laps | 0) || 3);
-    }, (int)s_track_buf);
+    }, (int)s_track_buf, (int)s_kart_buf);
     if (laps > 0 && World::getWorld() == NULL)
+    {
+        if (s_kart_buf[0] != '\0')
+            s_local_kart = std::string(s_kart_buf);
         startNetworkRace(std::string(s_track_buf), laps);
+    }
 #else
     (void)s_track_buf;
+    (void)s_kart_buf;
 #endif
 }   // pollStartRequest
 
@@ -225,7 +475,10 @@ void MultiplayerBridge::startNetworkRace(const std::string& track, int laps)
     // setNumPlayers() default-constructs RemoteKartInfo with an empty kart
     // name and player id -1, which crashes during world creation. Provide a
     // complete record instead of going through the kart-selection screen.
-    RemoteKartInfo local_info(0, "tux", core::stringw(L"Player"), 0, false);
+    std::string local_kart = s_local_kart;
+    if (local_kart.empty()) local_kart = std::string(UserConfigParams::m_default_kart);
+    if (local_kart.empty()) local_kart = "emule";
+    RemoteKartInfo local_info(0, local_kart, core::stringw(L"Player"), 0, false);
     rm->setPlayerKart(0, local_info);
     rm->setMajorMode(RaceManager::MAJOR_MODE_SINGLE);
     rm->setCoinTarget(0);
@@ -236,6 +489,8 @@ void MultiplayerBridge::startNetworkRace(const std::string& track, int laps)
     s_server_to_world.clear();
     s_last_seen.clear();
     s_next_world_id = 1;
+    s_last_lap = 0;
+    s_finish_sent = false;
 }   // startNetworkRace
 
 // ---------------------------------------------------------------------------
@@ -311,7 +566,7 @@ void MultiplayerBridge::pollRemoteStates()
             // ident/name/hue are sent once with the first state; defaults are
             // the local player's kart so a late join still renders something.
             AbstractKart* local = world->getPlayerKart(0);
-            std::string ident = local ? local->getIdent() : std::string("tux");
+            std::string ident = local ? local->getIdent() : std::string("emule");
             std::string name = "RACER";
             float hue = 0.0f;
 #ifdef __EMSCRIPTEN__
@@ -387,7 +642,29 @@ void MultiplayerBridge::publishLocalState()
     const Vec3& v = kart->getVelocity();
     int lap = 0;
     LinearWorld* lw = dynamic_cast<LinearWorld*>(world);
-    if (lw != NULL) lap = lw->getLapForKart(kart->getWorldKartId());
+    if (lw != NULL)
+    {
+        lap = lw->getLapForKart(kart->getWorldKartId());
+        if (s_last_lap > 0 && lap > s_last_lap)
+        {
+            EM_ASM({
+                const api = globalThis.solrallyMp;
+                if (api && api.uiLap) api.uiLap($0, $1);
+            }, lap, world->getTime());
+        }
+        s_last_lap = lap;
+    }
+
+    // The room server only knows a race is over when every connected player
+    // reports a finish time. Send it once when the local kart crosses the line.
+    if (kart->hasFinishedRace() && !s_finish_sent)
+    {
+        s_finish_sent = true;
+        EM_ASM({
+            const api = globalThis.solrallyMp;
+            if (api && api.uiFinish) api.uiFinish($0);
+        }, kart->getFinishTime());
+    }
 
     EM_ASM({
         if (globalThis.solrallyMp && globalThis.solrallyMp.publishLocalState)

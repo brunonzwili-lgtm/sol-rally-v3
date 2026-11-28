@@ -43,6 +43,8 @@
                                 I18N="In the main screen" text="Achievements" label_location="hover"/>
                                         <icon-button id="night_leaderboard" width="64" height="64" icon="gui/icons/crown.png"
                                 I18N="In the main screen" text="Leaderboard" label_location="hover"/>
+                    <icon-button id="kart_market" width="64" height="64" icon="gui/icons/karts.png"
+                                I18N="In the main screen" text="Kart Market" label_location="hover"/>
                     <icon-button id="about" width="64" height="64" icon="gui/icons/main_about.png"
                                 I18N="In the main screen" text="About" label_location="hover"/>
                     <icon-button id="quit" width="64" height="64" icon="gui/icons/main_quit.png"

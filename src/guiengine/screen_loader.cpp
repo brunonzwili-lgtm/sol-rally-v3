@@ -100,6 +100,14 @@ void Screen::parseScreenFileDiv(irr::io::IXMLReader* xml, PtrVector<Widget>& app
                     w->m_orange_border = true;
                     append_to.push_back(w);
                 }
+                else if (wcscmp(L"createpanel", xml->getNodeName()) == 0)
+                {
+                    Widget* w = new Widget(WTYPE_DIV);
+                    w->m_show_bounding_box = true;
+                    w->m_is_bounding_box_round = true;
+                    w->m_create_panel = true;
+                    append_to.push_back(w);
+                }
                 else if (wcscmp(L"ribbon", xml->getNodeName()) == 0)
                 {
                     append_to.push_back(new RibbonWidget());
@@ -257,6 +265,15 @@ if(prop_name != NULL) widget.m_properties[prop_flag] = core::stringc(prop_name).
 
                 READ_PROPERTY(max_width,      PROP_MAX_WIDTH);
                 READ_PROPERTY(max_height,     PROP_MAX_HEIGHT);
+                READ_PROPERTY(placeholder,    PROP_PLACEHOLDER);
+                READ_PROPERTY(max_length,     PROP_MAX_LENGTH);
+                {
+                    const wchar_t* style_value = xml->getAttributeValue(L"style");
+                    const std::string style = style_value != NULL
+                        ? core::stringc(style_value).c_str() : "";
+                    widget.m_properties[PROP_BUTTON_STYLE] = style;
+                    widget.m_properties[PROP_LIST_STYLE] = style;
+                }
                 READ_PROPERTY(extend_label,   PROP_EXTEND_LABEL);
                 READ_PROPERTY(label_location, PROP_LABELS_LOCATION);
                 READ_PROPERTY(max_rows,       PROP_MAX_ROWS);
@@ -266,6 +283,8 @@ if(prop_name != NULL) widget.m_properties[prop_flag] = core::stringc(prop_name).
                 READ_PROPERTY(color_slider,   PROP_COLOR_SLIDER);
                 READ_PROPERTY(padding,        PROP_DIV_PADDING);
                 READ_PROPERTY(keep_selection, PROP_KEEP_SELECTION);
+                READ_PROPERTY(font,           PROP_FONT_STYLE);
+                READ_PROPERTY(border,         PROP_BORDER);
 #undef READ_PROPERTY
 
                 const wchar_t* text = xml->getAttributeValue( L"text" );
@@ -307,6 +326,8 @@ if(prop_name != NULL) widget.m_properties[prop_flag] = core::stringc(prop_name).
                 if (wcscmp(L"roundedbox", xml->getNodeName()) == 0)
                     return;
                 if (wcscmp(L"orangebox", xml->getNodeName()) == 0)
+                    return;
+                if (wcscmp(L"createpanel", xml->getNodeName()) == 0)
                     return;
                 if (wcscmp(L"bottombar", xml->getNodeName()) == 0)
                     return;

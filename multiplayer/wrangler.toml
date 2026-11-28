@@ -1,0 +1,19 @@
+name = "solrally-multiplayer"
+main = "worker.js"
+compatibility_date = "2026-11-19"
+
+# Each room code maps to one Durable Object instance, so room state, capacity,
+# host privileges and the relay all live in one place with no external DB.
+[durable_objects]
+bindings = [
+  { name = "ROOMS", class_name = "RoomDurableObject" },
+  { name = "REGISTRY", class_name = "RoomRegistry" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDurableObject"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RoomRegistry"]

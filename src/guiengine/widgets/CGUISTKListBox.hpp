@@ -171,6 +171,7 @@ namespace irr
             virtual void setDrawBackground(bool draw);
 
             void setAlternatingDarkness(bool val) { m_alternating_darkness = val; }
+            void setRoomCards(bool val) { m_room_cards = val; }
             gui::IGUIScrollBar* getScrollBar() const { return ScrollBar; }
             void setDisactivated(bool val)
             {
@@ -208,6 +209,7 @@ namespace irr
             bool AutoScroll;
             bool HighlightWhenNotFocused;
             bool m_alternating_darkness;
+            bool m_room_cards;
             bool m_deactivated;
     };
 

@@ -42,16 +42,19 @@ namespace FontDrawer
                   const core::rect<float>& dest_rect,
                   const core::rect<s32>& source_rect,
                   const core::rect<s32>* clip_rect,
-                  const video::SColor* color);
+                  const video::SColor* color,
+                  float slant = 0.0f);
     // ------------------------------------------------------------------------
     inline void addGlyph(video::ITexture* texture,
                          const core::rect<float>& dest_rect,
                          const core::rect<s32>& source_rect,
                          const core::rect<s32>* clip_rect,
-                         const video::SColor& color)
+                         const video::SColor& color,
+                         float slant = 0.0f)
     {
         std::array<video::SColor, 4> colors = {{ color, color, color, color }};
-        addGlyph(texture, dest_rect, source_rect, clip_rect, colors.data());
+        addGlyph(texture, dest_rect, source_rect, clip_rect, colors.data(),
+                 slant);
     }   // addGlyph
     // ------------------------------------------------------------------------
     void draw();

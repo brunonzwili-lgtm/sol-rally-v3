@@ -1003,6 +1003,14 @@ void CGUIEditBox::draw()
             false, true, &localClipRect);
     }
 
+    // A hint is drawn with the text layout left untouched, so typing starts
+    // from an empty value instead of appending to the placeholder.
+    if (m_edit_text.empty() && m_composing_text.empty() && !m_placeholder.empty())
+    {
+        font->draw(m_placeholder.c_str(), CurrentTextRect,
+            video::SColor(150, 235, 220, 195), false, true, &localClipRect);
+    }
+
     // Reset draw flags
     for (unsigned i = 0; i < m_glyph_layouts.size(); i++)
     {

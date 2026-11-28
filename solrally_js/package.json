@@ -1,0 +1,15 @@
+{
+  "name": "solrally-auth",
+  "version": "1.0.0",
+  "description": "Sol Rally wallet + Supabase auth bridge, bundled for the browser",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

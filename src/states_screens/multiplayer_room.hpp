@@ -32,6 +32,7 @@ private:
     GUIEngine::ButtonWidget*  m_leave;
     GUIEngine::ListWidget*    m_roster;
     GUIEngine::LabelWidget*   m_status;
+    static MultiplayerRoom*   s_instance;
 
     void refreshUi();
     void setStatus(const std::string& text);
@@ -47,6 +48,14 @@ private:
 
 public:
     MultiplayerRoom();
+
+    /** One lobby instance is shared by the menu, browser and create screens. */
+    static MultiplayerRoom* getShared()
+    {
+        if (s_instance == NULL) new MultiplayerRoom();
+        return s_instance;
+    }
+
     virtual void loadedFromFile() OVERRIDE;
     virtual void beforeAddingWidget() OVERRIDE;
     virtual void init() OVERRIDE;

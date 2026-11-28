@@ -96,7 +96,7 @@ void RaceSetupScreen::init()
     assert( w2 != NULL );
     w2->clearItems();
 
-    // ---- Add game modes (hackathon cut: 3 modes, Solana flavored)
+    // ---- Add game modes (hackathon cut: 4 modes, Solana flavored)
     irr::core::stringw name1 = irr::core::stringw(_("Mainnet Race")) + L"\n";
     name1 +=  _("Finalize first - weapons allowed, may the fastest validator win!");
 
@@ -105,6 +105,10 @@ void RaceSetupScreen::init()
     irr::core::stringw name2 = irr::core::stringw(_("Slot Sprint")) + L"\n";
     name2 += _("No powerups, pure driving skill. Set the fastest slot time!");
     w2->addItem( name2, IDENT_TTRIAL, RaceManager::getIconOf(RaceManager::MINOR_MODE_TIME_TRIAL));
+
+    irr::core::stringw name3 = irr::core::stringw(_("Lap Trial")) + L"\n";
+    name3 += _("Complete as many laps as possible before time runs out.");
+    w2->addItem( name3, IDENT_LAP_TRIAL, RaceManager::getIconOf(RaceManager::MINOR_MODE_LAP_TRIAL));
 
     irr::core::stringw name4 = irr::core::stringw(_("MEV Battle")) + L"\n";
     name4 += _("Hit rivals with weapons until they lose all their lives. Extract max value!");
@@ -137,6 +141,9 @@ void RaceSetupScreen::init()
     case CONFIG_CODE_TIMETRIAL :
         w2->setSelection(IDENT_TTRIAL, PLAYER_ID_GAME_MASTER, true);
         break;
+    case CONFIG_CODE_LAP_TRIAL :
+        w2->setSelection(IDENT_LAP_TRIAL, PLAYER_ID_GAME_MASTER, true);
+        break;
     case CONFIG_CODE_3STRIKES :
         w2->setSelection(IDENT_STRIKES, PLAYER_ID_GAME_MASTER, true);
         break;
@@ -149,7 +156,7 @@ void RaceSetupScreen::init()
     if (w2->getSelectionIDString(PLAYER_ID_GAME_MASTER).empty())
         w2->setSelection(IDENT_STD, PLAYER_ID_GAME_MASTER, true);
 
-    w2->setItemCountHint(3);
+    w2->setItemCountHint(4);
 
     {
         RibbonWidget* w = getWidget<RibbonWidget>("difficulty");

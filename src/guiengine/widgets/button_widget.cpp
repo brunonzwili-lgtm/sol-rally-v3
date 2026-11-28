@@ -16,6 +16,7 @@
 //  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "guiengine/engine.hpp"
+#include "guiengine/scalable_font.hpp"
 #include "guiengine/widgets/button_widget.hpp"
 #include <IGUIElement.h>
 #include <IGUIEnvironment.h>
@@ -39,6 +40,9 @@ void ButtonWidget::add()
     m_element = GUIEngine::getGUIEnv()->addButton(widget_size, m_parent,
                                                   (m_reserved_id == -1 ? getNewID() : m_reserved_id),
                                                   message.c_str(), L"");
+
+    if (m_properties[PROP_FONT_STYLE] == "emphasis")
+        ((irr::gui::IGUIButton*)m_element)->setOverrideFont(GUIEngine::getEmphasisFont());
 
     m_id = m_element->getID();
     m_element->setTabOrder(m_id);

@@ -1,10 +1,11 @@
 {
   "version": 2,
   "buildCommand": "",
+  "outputDirectory": "web",
   "cleanUrls": false,
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!kart-store\\.html$).*)",
       "headers": [
         {
           "key": "Cross-Origin-Opener-Policy",

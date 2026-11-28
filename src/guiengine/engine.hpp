@@ -89,6 +89,7 @@ namespace GUIEngine
         extern irr::gui::ScalableFont* g_outline_font;
         extern irr::gui::ScalableFont* g_large_font;
         extern irr::gui::ScalableFont* g_title_font;
+        extern irr::gui::ScalableFont* g_emphasis_font;
         extern irr::gui::ScalableFont* g_small_title_font;
         extern irr::gui::ScalableFont* g_tiny_title_font;
         extern irr::gui::ScalableFont* g_digit_font;
@@ -161,6 +162,10 @@ namespace GUIEngine
       * \return the "title" font (it's bigger and orange, useful for headers/captions)
       */
     inline irr::gui::ScalableFont*    getTitleFont()     { return Private::g_title_font;     }
+
+    /** Bold, slightly larger and slanted font for emphasized form labels and
+      *  primary action buttons. */
+    inline irr::gui::ScalableFont*    getEmphasisFont()  { return Private::g_emphasis_font;  }
     
     /**
       * \return the "small title" font (it's bigger and orange, useful for sub headers/captions)

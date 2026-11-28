@@ -42,6 +42,7 @@
 #include "network/network_config.hpp"
 #include "states_screens/race_setup_screen.hpp"
 #include "utils/log.hpp"
+#include "utils/night_bridge.hpp"
 #include "utils/random_generator.hpp"
 #include "utils/string_utils.hpp"
 #include "utils/translation.hpp"
@@ -781,6 +782,13 @@ bool KartSelectionScreen::playerQuit(StateManager::ActivePlayer* player)
 
 void KartSelectionScreen::onUpdate(float delta)
 {
+    // Entitlements are checked in JS against Solana. Rebuild the ribbon only
+    // when a fresh snapshot lands; every kart stays locked until then.
+    NightBridge::refreshKartAccess();
+    std::string kart_access;
+    if (NightBridge::pollKartAccess(kart_access))
+        setKartsFromCurrentGroup();
+
     // Dispatch the onUpdate event to each kart, so they can perform their
     // animation if any
     const int amount = m_kart_widgets.size();
@@ -818,7 +826,15 @@ void KartSelectionScreen::playerConfirm(const int player_id)
     { // Random kart only, do nothing
         return;
     }
-    if (StringUtils::startsWith(selection, ID_LOCKED) && !m_multiplayer)
+    if (StringUtils::startsWith(selection, ID_LOCKED))
+    {
+        unlock_manager->playLockSound();
+        return;
+    }
+    // Sol Rally sells cosmetics, not stats. Every kart starts locked and only
+    // an on-chain entitlement makes it selectable -- including in network
+    // mode, where STK normally ignores challenge locks.
+    if (!NightBridge::isKartUnlocked(selection))
     {
         unlock_manager->playLockSound();
         return;
@@ -1382,6 +1398,12 @@ void KartSelectionScreen::allPlayersDone()
                                    : StateManager::get()->getActivePlayer(0);
     input_manager->getDeviceManager()->setSinglePlayer(ap);
 
+    afterKartsChosen();
+}   // allPlayersDone
+
+// ----------------------------------------------------------------------------
+void KartSelectionScreen::afterKartsChosen()
+{
     // ---- Go to next screen or return to overworld
     if (m_from_overworld || m_go_to_overworld_next)
     {
@@ -1393,7 +1415,7 @@ void KartSelectionScreen::allPlayersDone()
     {
         RaceSetupScreen::getInstance()->push();
     }
-}   // allPlayersDone
+}   // afterKartsChosen
 
 // ----------------------------------------------------------------------------
 
@@ -1613,6 +1635,8 @@ void KartSelectionScreen::setKartsFromCurrentGroup()
     UserConfigParams::m_last_used_kart_group = selected_kart_group;
 
     DynamicRibbonWidget* w = getWidget<DynamicRibbonWidget>("karts");
+    const std::string previous =
+        w->getSelectionIDString(PLAYER_ID_GAME_MASTER);
     w->clearItems();
 
     PtrVector<const KartProperties, REF> karts = getUsableKarts(selected_kart_group);
@@ -1620,10 +1644,21 @@ void KartSelectionScreen::setKartsFromCurrentGroup()
     for(unsigned int i=0; i<karts.size(); i++)
     {
         const KartProperties* prop = karts.get(i);
-        if (PlayerManager::getCurrentPlayer()->isLocked(prop->getIdent()) &&
-            !m_multiplayer && !NetworkConfig::get()->isNetworking())
+        const bool challenge_locked =
+            !m_multiplayer && !NetworkConfig::get()->isNetworking() &&
+            PlayerManager::getCurrentPlayer()->isLocked(prop->getIdent());
+        if (challenge_locked)
         {
-            w->addItem(_("Locked : solve active challenges to gain access to more!"),
+            // Keep the racer's real name visible; the lock badge carries the
+            // meaning instead of replacing the name with a generic sentence.
+            w->addItem(prop->getName(),
+                       ID_LOCKED + prop->getIdent(),
+                       prop->getAbsoluteIconFile(), LOCKED_BADGE,
+                       IconButtonWidget::ICON_PATH_TYPE_ABSOLUTE);
+        }
+        else if (!NightBridge::isKartUnlocked(prop->getIdent()))
+        {
+            w->addItem(prop->getName(),
                        ID_LOCKED + prop->getIdent(),
                        prop->getAbsoluteIconFile(), LOCKED_BADGE,
                        IconButtonWidget::ICON_PATH_TYPE_ABSOLUTE);
@@ -1644,10 +1679,15 @@ void KartSelectionScreen::setKartsFromCurrentGroup()
         }
     }
 
-    // add random
-    w->addItem(_("Random Kart"), RANDOM_KART_ID, "/gui/icons/random_kart.png");
+    // Random can still pick a paid kart, so keep its own lock badge while
+    // preserving the familiar label.
+    w->addItem(_("Random Kart"),
+               std::string(ID_LOCKED) + RANDOM_KART_ID,
+               "/gui/icons/random_kart.png", LOCKED_BADGE);
 
     w->updateItemDisplay();
+    if (!previous.empty() && NightBridge::isKartUnlocked(previous))
+        w->setSelection(previous, PLAYER_ID_GAME_MASTER, false);
 }
 
 // ----------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import pako from "https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm";
-import * as mp from "./multiplayer.js?v=98";
+import * as mp from "./multiplayer.js?v=113";
 
 let db = null;
 let db_name = "stk_db_v4";
@@ -8,7 +8,15 @@ let idbfs_mount = null;
 // Bump whenever the packed assets change: the browser caches the unpacked
 // tarball in IndexedDB under this version, so without a bump a stale copy
 // keeps being reused and asset edits never appear.
-let data_version = 98;
+let data_version = 153;
+
+// Local preview helper: /?track=abyss launches straight into that track.
+// Without the query parameter the game starts normally.
+function launchArgsFromURL() {
+  const track = new URLSearchParams(location.search).get("track");
+  if (!track) return [];
+  return ["-N", "-R", "--track=" + track];
+}
 
 let start_button = document.getElementById("start_button");
 let status_text = document.getElementById("status_text");
@@ -281,7 +289,50 @@ async function load_data() {
   let data_url = `game/data_${quality}.tar.gz`;
   console.log("load_data: quality =", quality, "url =", data_url);
   await extract_tar(data_url, "/data", true);
+  await apply_dev_assets(quality);
   console.log("load_data: extraction complete");
+}
+
+// Local-only fast preview: overwrite individual loose assets from
+// game/dev_assets.json after the cached tar is unpacked. This avoids
+// repacking and re-downloading a 120MB texture pack for every GUI tweak.
+// It is inert on the deployed site unless ?devpatch=1 is present.
+async function apply_dev_assets(quality) {
+  const local = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+  const forced = new URLSearchParams(location.search).has("devpatch");
+  if (!local && !forced) return;
+
+  let entries;
+  try {
+    const res = await fetch(`game/dev_assets.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    entries = await res.json();
+  } catch (e) {
+    console.warn("dev assets: manifest unavailable", e);
+    return;
+  }
+
+  for (const [virtual_path, relative_path] of Object.entries(entries)) {
+    try {
+      const url = `game/data_${quality}/${relative_path}?t=${Date.now()}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) {
+        console.warn("dev assets: failed", url, res.status);
+        continue;
+      }
+      const parts = virtual_path.split("/");
+      parts.pop();
+      let dir = "/data";
+      for (const part of parts) {
+        dir += "/" + part;
+        try { FS.mkdir(dir); } catch {}
+      }
+      FS.writeFile("/data/" + virtual_path, new Uint8Array(await res.arrayBuffer()));
+      console.info("dev assets: applied", virtual_path);
+    } catch (e) {
+      console.warn("dev assets: failed", virtual_path, e);
+    }
+  }
 }
 
 async function load_idbfs() {
@@ -327,9 +378,103 @@ async function load_config() {
   globalThis.config = config;
 }
 
+// ---- Cosmetic kart entitlements -------------------------------------------
+// The C++ kart screens poll these globals. Nothing is unlocked until the
+// read-only Solana check has produced an entitlement for the signed-in wallet.
+let kartAccessState = {
+  version: 0,
+  ready: false,
+  status: "Kart unlocks not loaded",
+  blob: "",
+  map: {}
+};
+let kartAccessPending = null;
+
+function publishKartAccess(map, status, ready) {
+  const nextMap = map || {};
+  const nextStatus = String(status || "");
+  const nextReady = !!ready;
+  const blob = Object.keys(nextMap)
+    .map((ident) => ident + ":" + (nextMap[ident] ? "1" : "0"))
+    .join("|");
+  // C++ polls every frame. Avoid a version bump when nothing changed, or the
+  // kart ribbon would rebuild itself continuously while the player is signed
+  // out.
+  if (blob === kartAccessState.blob && nextStatus === kartAccessState.status &&
+      nextReady === kartAccessState.ready) return;
+
+  kartAccessState.map = nextMap;
+  kartAccessState.status = nextStatus;
+  kartAccessState.ready = nextReady;
+  kartAccessState.blob = blob;
+  globalThis.__solrallyKartAccessVersion = ++kartAccessState.version;
+  globalThis.__solrallyKartAccessBlob = blob;
+  globalThis.__solrallyKartAccessStatus = kartAccessState.status;
+  globalThis.__solrallyKartAccessReady = kartAccessState.ready ? 1 : 0;
+}
+
+function kartAccessAllows(ident) {
+  return !!(ident && kartAccessState.map[String(ident)]);
+}
+
+function refreshKartAccess() {
+  if (kartAccessPending) return kartAccessPending;
+  kartAccessPending = (async () => {
+    const privy = globalThis.__solrallyPrivy;
+    const signedIn = privy && typeof privy.isSignedIn === "function" &&
+      privy.isSignedIn();
+    const address = signedIn && typeof privy.walletAddress === "function"
+      ? String(privy.walletAddress() || "") : "";
+    try {
+      const store = await import("/kart-store.js?v=5");
+      // Includes the free karts even when signed out, so every kart keeps its
+      // real name and only Kiki/Rabbi/Phantom show a lock badge.
+      const map = await store.entitlementsForOwner(address);
+      publishKartAccess(map,
+        address ? "Kart unlocks loaded" : "Free karts ready; sign in for paid karts",
+        true);
+      return !!address;
+    } catch (e) {
+      publishKartAccess({}, "Kart unlocks unavailable: " + (e && e.message || e), false);
+      return false;
+    }
+  })().then((value) => { kartAccessPending = null; return value; },
+            (error) => { kartAccessPending = null; throw error; });
+  return kartAccessPending;
+}
+
+globalThis.__solrallyKartAccessVersion = 0;
+globalThis.__solrallyKartAccessBlob = "";
+globalThis.__solrallyKartAccessStatus = kartAccessState.status;
+globalThis.__solrallyKartAccessReady = 0;
+globalThis.__solrallyKartAccess = {
+  refresh: refreshKartAccess,
+  allows: kartAccessAllows,
+  status: () => kartAccessState.status
+};
+
+window.addEventListener("storage", (event) => {
+  if (!event.key || event.key === "solrally-kart-event" ||
+      event.key.indexOf("privy") === 0 || event.key.indexOf("solrally") === 0)
+    refreshKartAccess().catch(() => {});
+});
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (data && (data.type === "solrally-karts-changed" ||
+               data.type === "solrally-signed-in"))
+    refreshKartAccess().catch(() => {});
+});
+try {
+  const kartChannel = new BroadcastChannel("solrally-karts");
+  kartChannel.onmessage = () => refreshKartAccess().catch(() => {});
+  const authChannel = new BroadcastChannel("solrally-auth");
+  authChannel.onmessage = () => refreshKartAccess().catch(() => {});
+} catch (_) {}
+
 async function main() {
   globalThis.ready = true;
   await load_config();
+  refreshKartAccess().catch(() => {});
   await load_idbfs();
   if (config.ws_enabled) {
     set_websocket_url(config.ws_proxy);
@@ -398,9 +543,18 @@ async function start_game() {
     const canvas = document.getElementById("canvas");
     console.log("Canvas CSS size:", canvas.clientWidth, "x", canvas.clientHeight);
     console.log("Canvas drawing buffer:", canvas.width, "x", canvas.height);
-    callMain();
+    callMain(launchArgsFromURL());
     postRun();
     globalThis.__solrallyGameStarted = true;
+    // A first-time Privy session can already be parked before the game boots
+    // (or the inline auth module can finish loading after this module). Keep
+    // checking briefly so the required nickname card is never skipped.
+    (function waitForNicknameGate(attempt) {
+      if (typeof globalThis.__solrallyMaybeShowNicknameGate === 'function')
+        globalThis.__solrallyMaybeShowNicknameGate();
+      else if (attempt < 80)
+        setTimeout(function () { waitForNicknameGate(attempt + 1); }, 100);
+    })(0);
   } catch (e) {
     console.error("run() failed:", e);
     show_fatal(`Game launch failed: ${e.message || e}`);

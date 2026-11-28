@@ -484,7 +484,7 @@ namespace UserConfigParams
                             &m_race_setup_group,
                             "Game mode. 0=standard, 1=time trial, 2=follow "
                             "the leader, 3=3 strikes, 4=easter egg hunt, "
-                            "5=soccer, 6=ghost replay") );
+                            "5=soccer, 6=ghost replay, 7=lap trial") );
     PARAM_PREFIX StringUserConfigParam m_default_kart
             PARAM_DEFAULT( StringUserConfigParam("emule", "kart",
                            "Kart to select by default (the last used kart)") );

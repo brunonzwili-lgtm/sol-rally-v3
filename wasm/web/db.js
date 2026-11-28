@@ -34,6 +34,7 @@
   globalThis.__solrallyStatus = '';
   globalThis.__solrallyStatusReady = 0;
   globalThis.__solrallyWallet = '';
+  globalThis.__solrallyWallets = [];
   globalThis.__solrallyLinesReady = 0;
   globalThis.__solrallyLinesPending = 0;
 
@@ -84,6 +85,16 @@ globalThis.refreshLeaderboardUI = function(track) {
         const m = await import('https://cdn.jsdelivr.net/npm/@neondatabase/serverless@0.10.4/+esm');
         sql = m.neon(CONN);
         await sql`CREATE TABLE IF NOT EXISTS race_results (id SERIAL PRIMARY KEY, track TEXT, track_id TEXT, player TEXT, kart TEXT, lap_time_ms INTEGER, created_at TIMESTAMPTZ DEFAULT now())`;
+        // Privy identities are registered here so an account exists in our own
+        // database, not just in Privy plus the browser's localStorage.
+        await sql`CREATE TABLE IF NOT EXISTS solrally_users (privy_id TEXT PRIMARY KEY, nickname TEXT NOT NULL, email TEXT, provider TEXT, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now())`;
+        // Nicknames are the public identity, so two racers must never share
+        // one. Case-insensitive uniqueness is enforced here as well as in JS.
+        try {
+          await sql`CREATE UNIQUE INDEX IF NOT EXISTS solrally_users_nickname_lower_key ON solrally_users (lower(nickname))`;
+        } catch (e) {
+          console.warn('Could not create unique nickname index:', e);
+        }
         sqlReady = true;
         return true;
       } catch (e) {
@@ -110,6 +121,39 @@ globalThis.refreshLeaderboardUI = function(track) {
   const ACCOUNTS_KEY = 'solrally_accounts';
   function loadAccounts() { try { const r = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}'); return (r && typeof r === 'object') ? r : {}; } catch (e) { return {}; } }
   function saveAccounts(accounts) { try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {} }
+
+  // Privy identities we have already onboarded. A first-time sign-in writes a
+  // pending nickname here; only saving the nickname marks the identity known.
+  const KNOWN_PRIVY_KEY = 'solrally_known_privy_users';
+  const PENDING_NICK_KEY = 'solrally_pending_nickname';
+  function privyKey(id) {
+    const raw = String(id || '');
+    return raw.indexOf('privy:') === 0 ? raw : ('privy:' + raw);
+  }
+  function loadKnownPrivy() { try { const r = JSON.parse(localStorage.getItem(KNOWN_PRIVY_KEY) || '{}'); return (r && typeof r === 'object') ? r : {}; } catch (e) { return {}; } }
+  function saveKnownPrivy(map) { try { localStorage.setItem(KNOWN_PRIVY_KEY, JSON.stringify(map)); } catch (e) {} }
+
+  // Pick a nickname that is not already used by a different Privy identity.
+  // The short suffix comes from the Privy ID so the result is stable and easy
+  // to recognise if two racers happen to choose the same name.
+  async function uniqueNickname(desired, id) {
+    const base = String(desired || 'Racer').trim().slice(0, 24) || 'Racer';
+    const pid = String(id || '');
+    if (!sql) return base;
+    const suffix = pid.replace(/[^a-z0-9]/gi, '').slice(-4).toLowerCase() || '0001';
+    let nick = base;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const rows = await sql`
+        SELECT privy_id FROM solrally_users
+        WHERE lower(nickname) = lower(${nick}) AND privy_id <> ${pid}
+        LIMIT 1
+      `;
+      if (!rows || !rows.length) return nick;
+      const stem = base.slice(0, 24 - (suffix.length + 1 + String(attempt).length));
+      nick = (stem + '-' + suffix + (attempt ? String(attempt) : '')).slice(0, 24);
+    }
+    return base;
+  }
 
   function registerLocal(nick, em, pw) {
     const accounts = loadAccounts();
@@ -149,12 +193,184 @@ globalThis.refreshLeaderboardUI = function(track) {
   api.connectWallet = function () { const a = 'db-user'; globalThis.__solrallyWallet = a; setStatus('Connected (DB mode).'); return Promise.resolve(a); };
   api.getAccount = function () { return globalThis.__solrallyWallet || (session ? session.account : ''); };
   api.connectedAccount = function () { return api.getAccount(); };
-  api.setNickname = function (nick) { if (session) { session.nickname = nick; saveSession(session); } globalThis.__currentNickname = nick; };
-  api.sessionNickname = function () { return session ? (session.nickname || '') : ''; };
-  api.isSignedIn = function () { return !!session; };
+  api.markPrivyUserKnown = function (id, nick) {
+    const map = loadKnownPrivy();
+    map[privyKey(id)] = { nickname: String(nick || ''), at: new Date().toISOString() };
+    saveKnownPrivy(map);
+    return true;
+  };
+  api.privyUserNickname = function (id) {
+    const entry = loadKnownPrivy()[privyKey(id)];
+    return entry && entry.nickname ? String(entry.nickname) : '';
+  };
+  // Has this Privy identity ever finished the required nickname step? Neon is
+  // authoritative when reachable, with the browser map as the offline fallback.
+  api.isKnownPrivyUser = function (id) {
+    const key = privyKey(id);
+    if (loadKnownPrivy()[key]) return Promise.resolve(true);
+    return initSql().then(function (ok) {
+      if (!ok || !sql) return false;
+      return sql`SELECT 1 FROM solrally_users WHERE privy_id = ${key} LIMIT 1`
+        .then(function (rows) {
+          if (rows && rows.length) api.markPrivyUserKnown(key, '');
+          return !!(rows && rows.length);
+        }, function () { return false; });
+    }).catch(function () { return false; });
+  };
+  // A first-time sign-in parks the suggested name here until the player saves
+  // it. The game overlay reads this on startup too, so a refresh cannot skip it.
+  api.setPendingNickname = function (nick) {
+    try {
+      if (nick) localStorage.setItem(PENDING_NICK_KEY, String(nick).slice(0, 24));
+      else localStorage.removeItem(PENDING_NICK_KEY);
+    } catch (e) {}
+    return String(nick || '');
+  };
+  api.pendingNickname = function () {
+    try { return localStorage.getItem(PENDING_NICK_KEY) || ''; } catch (e) { return ''; }
+  };
+  // The C++ menu calls this to mirror the profile name into JS. It must not
+  // complete onboarding: a first-time player still has to save the nickname in
+  // the gate before the identity becomes "known".
+  api.syncNickname = function (nick) {
+    nick = String(nick || '').trim().slice(0, 24);
+    if (session) { session.nickname = nick; saveSession(session); }
+    globalThis.__currentNickname = nick;
+    try { if (nick) localStorage.setItem('solrally_last_nick', nick); } catch (e) {}
+    return nick;
+  };
+  // Returns the final nickname (which may have gained a short suffix if the
+  // chosen name was already taken). The nickname gate awaits this before it
+  // closes so the player sees the name that was actually stored.
+  api.setNickname = async function (nick) {
+    let finalNick = api.syncNickname(nick);
+    try { localStorage.removeItem(PENDING_NICK_KEY); } catch (e) {}
+    if (session && session.provider === 'privy') {
+      const id = session.account;
+      api.markPrivyUserKnown(id, finalNick);
+      const stored = await api.registerPrivyUser({
+        id: id, nickname: finalNick,
+        email: session.email, provider: session.providerLabel || 'Privy'
+      });
+      if (stored && stored !== finalNick) {
+        finalNick = api.syncNickname(stored);
+        api.markPrivyUserKnown(id, finalNick);
+      }
+    }
+    return finalNick;
+  };
+  // Read the authoritative copy from localStorage on every call: the game's
+  // login iframe is a separate JS context, so its own `session` and globals are
+  // not visible to the parent window that hosts the WASM.
+  api.sessionNickname = function () {
+    const s = loadSession();
+    if (s && s.nickname) return s.nickname;
+    return globalThis.__currentNickname || (function () {
+      try { return localStorage.getItem('solrally_last_nick') || ''; } catch (e) { return ''; }
+    })();
+  };
+  // Privy sign-out clears the local session without calling back into Privy —
+  // api.signOut() already calls __solrallyPrivySignOut(), so calling it here
+  // would recurse forever.
+  api.clearPrivySession = function () {
+    session = null; clearSession();
+    globalThis.__currentNickname = '';
+    globalThis.__solrallyWallet = ''; globalThis.__solrallyWallets = [];
+  };
+  api.isSignedIn = function () { return !!loadSession(); };
   api.signOut = function () {
-    session = null; clearSession(); globalThis.__solrallyWallet = ''; setStatus('Signed out.');
+    session = null; clearSession(); globalThis.__solrallyWallet = ''; globalThis.__solrallyWallets = []; setStatus('Signed out.');
+    try {
+      if (typeof globalThis.__solrallyPrivySignOut === 'function') {
+        globalThis.__solrallyPrivySignOut().catch(function () {});
+      }
+    } catch (e) {}
     if (CONN || !IS_LOCAL) fetch(authUrl('sign-out'), { method: 'POST', headers: { 'Origin': ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).catch(function(){});
+  };
+
+  // Privy (option A) supplies the identity; Neon Postgres stays the database.
+  // A Privy user maps to the same account string the leaderboard already uses,
+  // with a suffix if a local account already owns that nickname.
+  api.setPrivySession = function (info) {
+    info = info || {};
+    let nick = String(info.nickname || 'Racer').trim().slice(0, 24);
+    if (nick.length < 2) nick = 'Racer';
+    const accounts = loadAccounts();
+    const existing = accounts[nick.toLowerCase()];
+    if (existing && String(existing.email || '') !== String(info.email || '')) {
+      nick = (nick + '-' + String(info.id || '').slice(0, 4)).slice(0, 24);
+    }
+    session = {
+      nickname: nick,
+      email: String(info.email || ''),
+      password: '',
+      account: 'privy:' + String(info.id || ''),
+      token: String(info.token || ''),
+      provider: 'privy',
+      providerLabel: String(info.providerLabel || 'Privy')
+    };
+    saveSession(session);
+    globalThis.__currentNickname = nick;
+    try { localStorage.setItem('solrally_last_nick', nick); } catch (e) {}
+    setResult(0);
+    setStatus('Signed in as ' + nick + (info.providerLabel ? ' via ' + info.providerLabel : '') + '.');
+    refreshLeaderboardUI();
+    // A first-time player is signed in but not onboarded yet. Registering them
+    // here would make the next reload look like an existing user and skip the
+    // required nickname gate, so wait until setNickname() confirms the name.
+    if (info.deferRegistration) return Promise.resolve(false);
+    return api.registerPrivyUser({
+      id: session.account,
+      nickname: session.nickname,
+      email: session.email,
+      provider: info.providerLabel || 'Privy'
+    });
+  };
+
+  // Upsert the Privy identity into Neon. Failures are non-fatal: the browser
+  // session still works and the leaderboard keeps its local fallback.
+  // Returns the nickname actually stored, or '' if Neon was unavailable.
+  api.registerPrivyUser = async function (info) {
+    info = info || {};
+    const id = String(info.id || '');
+    if (!id) return '';
+    try {
+      const ok = await initSql();
+      if (!ok || !sql) return '';
+      const desired = String(info.nickname || 'Racer').trim().slice(0, 24) || 'Racer';
+      const finalNick = await uniqueNickname(desired, id);
+      if (finalNick !== desired && session && session.account === id)
+        api.syncNickname(finalNick);
+      await sql`
+        INSERT INTO solrally_users (privy_id, nickname, email, provider, updated_at)
+        VALUES (${id}, ${finalNick}, ${String(info.email || '')}, ${String(info.provider || 'Privy')}, now())
+        ON CONFLICT (privy_id) DO UPDATE SET
+          nickname = EXCLUDED.nickname,
+          email = EXCLUDED.email,
+          provider = EXCLUDED.provider,
+          updated_at = now()
+      `;
+      return finalNick;
+    } catch (e) {
+      console.warn('Neon user registration failed:', e);
+      return '';
+    }
+  };
+
+  // Read-only helper for verifying registrations from the browser console.
+  api.listPrivyUsers = function () {
+    return initSql().then(function (ok) {
+      if (!ok || !sql) return [];
+      return sql`SELECT privy_id, nickname, email, provider, created_at FROM solrally_users ORDER BY created_at DESC LIMIT 50`;
+    }).catch(function () { return []; });
+  };
+
+  api.setPrivyWallets = function (wallets) {
+    globalThis.__solrallyWallets = Array.isArray(wallets) ? wallets : [];
+    const primary = globalThis.__solrallyWallets.find(function (w) { return w && w.chain === 'solana'; }) || globalThis.__solrallyWallets[0];
+    globalThis.__solrallyWallet = primary && primary.address ? primary.address : '';
+    if (primary) setStatus('Wallet ready: ' + primary.address.slice(0, 8) + '…');
+    return globalThis.__solrallyWallets;
   };
 
   api.registerAccount = function (name, email, password) {

@@ -111,6 +111,11 @@ void LabelWidget::add()
         irrwidget->setOverrideColor( video::SColor(255,255,255,255) );
         irrwidget->setOverrideFont( GUIEngine::getTinyTitleFont() );
     }
+    if (m_properties[PROP_FONT_STYLE] == "emphasis")
+    {
+        irrwidget->setOverrideColor( video::SColor(255,255,255,255) );
+        irrwidget->setOverrideFont( GUIEngine::getEmphasisFont() );
+    }
     m_per_character_size = getCurrentFont()->getDimension(L"X").Height;
 
     //irrwidget->setBackgroundColor( video::SColor(255,255,0,0) );

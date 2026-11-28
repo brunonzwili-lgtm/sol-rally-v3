@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sol Rally multiplayer test client</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; background:#0f1116; color:#e8e8ee; max-width:760px; margin:32px auto; padding:0 16px; }
+  h1 { color:#ff9a3c; }
+  fieldset { border:1px solid #3a3a44; border-radius:8px; margin:0 0 16px; padding:12px 16px; }
+  legend { color:#ff9a3c; font-weight:700; }
+  input, select, button { font:inherit; margin:2px; padding:6px 8px; background:#1b1e26; color:#e8e8ee; border:1px solid #444; border-radius:5px; }
+  button { background:#ff9a3c; color:#1a1004; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  #log { background:#080a0e; border:1px solid #333; border-radius:8px; height:280px; overflow:auto; padding:10px; white-space:pre-wrap; font:12px/1.5 ui-monospace,monospace; }
+  #roster { list-style:none; padding:0; }
+  #roster li { padding:3px 0; }
+</style>
+</head>
+<body>
+<h1>Sol Rally multiplayer test client</h1>
+<p>Point this at your deployed Worker to exercise the room flow before wiring it into the game.</p>
+
+<fieldset>
+  <legend>Worker</legend>
+  <label>Base URL <input id="base" size="52" placeholder="https://solrally-multiplayer.YOUR.subdomain.workers.dev"></label>
+</fieldset>
+
+<fieldset>
+  <legend>Create room</legend>
+  <input id="cName" placeholder="name" value="HOST">
+  <input id="cMax" type="number" min="2" max="8" value="5" title="max players">
+  <input id="cTrack" placeholder="track" value="ravenbridge_mansion">
+  <select id="cQuality"><option>low</option><option>mid</option><option>high</option></select>
+  <input id="cLaps" type="number" min="1" max="9" value="3" title="laps">
+  <button id="create">Create</button>
+</fieldset>
+
+<fieldset>
+  <legend>Join room</legend>
+  <input id="jCode" placeholder="CODE" maxlength="5">
+  <input id="jName" placeholder="name" value="RACER">
+  <select id="jQuality"><option>low</option><option>mid</option><option>high</option></select>
+  <input id="jToken" placeholder="host token (optional)" size="36">
+  <button id="join">Join</button>
+</fieldset>
+
+<fieldset>
+  <legend>Room</legend>
+  <ul id="roster"></ul>
+  <button id="ready" disabled>Ready</button>
+  <button id="start" disabled>Host: start race</button>
+  <button id="sendState" disabled>Send test state</button>
+  <button id="leave" disabled>Leave</button>
+</fieldset>
+
+<div id="log"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws = null, you = 0, isHost = false;
+
+function log(msg) {
+  const el = $('log');
+  el.textContent += new Date().toISOString().slice(11, 23) + ' ' + msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+function wsUrl(path) {
+  return $('base').value.trim().replace(/\/$/, '').replace(/^http/, 'ws') + path;
+}
+
+async function createRoom() {
+  const res = await fetch($('base').value.trim().replace(/\/$/, '') + '/api/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      host: $('cName').value,
+      maxPlayers: Number($('cMax').value),
+      track: $('cTrack').value,
+      quality: $('cQuality').value,
+      laps: Number($('cLaps').value),
+    }),
+  });
+  const data = await res.json();
+  log('create -> ' + JSON.stringify(data));
+  if (data.code) {
+    $('jCode').value = data.code;
+    $('jQuality').value = data.config.quality;
+    $('jToken').value = data.hostToken;
+    $('jName').value = $('cName').value;
+    connect();
+  }
+}
+
+function connect() {
+  if (ws) ws.close();
+  const q = new URLSearchParams({
+    code: $('jCode').value.trim().toUpperCase(),
+    name: $('jName').value || 'RACER',
+    quality: $('jQuality').value,
+    token: $('jToken').value.trim(),
+  });
+  ws = new WebSocket(wsUrl('/ws?' + q));
+  ws.onopen = () => { log('socket open'); ['ready','start','sendState','leave'].forEach((b) => $(b).disabled = false); };
+  ws.onmessage = (e) => {
+    log('<- ' + e.data);
+    const m = JSON.parse(e.data);
+    if (m.t === 'welcome') { you = m.you; }
+    if (m.players) {
+      const p = m.players.find((x) => x.id === you);
+      isHost = !!(p && p.isHost);
+      $('start').disabled = !isHost;
+      $('roster').innerHTML = m.players.map((x) =>
+        `<li>#${x.id} ${x.name} [${x.quality}] ${x.isHost ? 'HOST' : ''} ${x.ready ? 'READY' : ''}</li>`).join('');
+    }
+  };
+  ws.onclose = (e) => { log('socket closed ' + e.code + ' ' + e.reason); ['ready','start','sendState','leave'].forEach((b) => $(b).disabled = true); };
+  ws.onerror = () => log('socket error');
+}
+
+function send(obj) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); log('-> ' + JSON.stringify(obj)); } }
+
+$('create').onclick = () => createRoom().catch((e) => log('create error: ' + e));
+$('join').onclick = () => connect();
+$('ready').onclick = () => send({ t: 'ready', value: true });
+$('start').onclick = () => send({ t: 'start' });
+$('leave').onclick = () => send({ t: 'leave' });
+$('sendState').onclick = () => send({
+  t: 'state', p: [Math.random()*10, 0, Math.random()*10], r: [0, Math.random()*360, 0],
+  v: [1, 0, 0], lap: 1, item: -1,
+});
+</script>
+</body>
+</html>

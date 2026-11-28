@@ -113,6 +113,10 @@ namespace GUIEngine
         PROP_MAX_VALUE,
         PROP_MAX_WIDTH,
         PROP_MAX_HEIGHT,
+        PROP_PLACEHOLDER,
+        PROP_MAX_LENGTH,
+        PROP_BUTTON_STYLE,
+        PROP_LIST_STYLE,
         PROP_SQUARE,
         PROP_EXTEND_LABEL,
         PROP_LABELS_LOCATION,
@@ -125,6 +129,8 @@ namespace GUIEngine
         PROP_CUSTOM_RATIO,
         PROP_ICON_ALIGN,
         PROP_COLOR_SLIDER, // this one is used to identify if a gauge is used as the color slider
+        PROP_FONT_STYLE,   // "emphasis" uses the bold, slightly slanted UI font
+        PROP_BORDER,       // "false" disables the sunken edit-box border
     };
 
     bool isWithinATextBox();
@@ -335,6 +341,10 @@ namespace GUIEngine
 
         /** Only used if m_show_bounding_box is true; draws an orange outline panel */
         bool m_orange_border;
+
+        /** Only used if m_show_bounding_box is true; draws the dedicated
+         *  dark/amber Create Room panel from create_panel::neutral. */
+        bool m_create_panel;
 
         /** Used in two cases :
             1) For 'placeholder' divisions; at the time the layout is created, there is nothing to

@@ -58,6 +58,56 @@ public:
      *  as a status line from pollStatus(). */
     static void connectWallet();
 
+    /** Show the real /login.html UI as a DOM overlay over the canvas when
+     *  the in-game Player Account screen opens. */
+    static void showPlayerAccountOverlay();
+
+    /** Hide the DOM overlay (called when the screen closes by any route). */
+    static void hidePlayerAccountOverlay();
+
+    /** Show the main-menu kart marketplace as a DOM overlay. Wallet signing
+     *  runs in an in-panel checkout iframe so the player stays in the game. */
+    static void showKartMarketOverlay();
+
+    /** Hide the marketplace when the main menu is left or the player closes it. */
+    static void hideKartMarketOverlay();
+
+    /** Privy social sign-in. Result/status arrives through pollStatus(). */
+    static void privySignIn(const std::string &provider);
+
+    /** Start an email/SMS one-time-code sign-in. \a type is "email" or "sms". */
+    static void privySendCode(const std::string &type,
+                              const std::string &value);
+
+    /** Finish a one-time-code sign-in started with privySendCode(). */
+    static void privyVerifyCode(const std::string &type,
+                                const std::string &value,
+                                const std::string &code);
+
+    /** Create the embedded wallets configured in privy-config.js. */
+    static void privyCreateWallets();
+
+    /** True once a Privy sign-in completed since the last call. Consumes it. */
+    static bool consumePrivySignIn();
+
+    /** First embedded wallet address JS is holding, or "". */
+    static std::string privyWalletAddress();
+
+    /** Ask JS to refresh the signed-in wallet's on-chain kart entitlements.
+     *  Non-blocking; poll with pollKartAccess() for the result. */
+    static void refreshKartAccess();
+
+    /** True once JS published a new entitlement snapshot, in which case \a out
+     *  receives the raw "ident:1|ident:0" blob. Consumes the update. */
+    static bool pollKartAccess(std::string &out);
+
+    /** True only after a successful read-only check found this entitlement.
+     *  Everything is locked by default, including on native builds. */
+    static bool isKartUnlocked(const std::string &ident);
+
+    /** Last human-readable status from the entitlement check, or "". */
+    static std::string kartAccessStatus();
+
     /** True if JS produced a status line since the last call, in which case
      *  \a out receives it. Consumes the message. */
     static bool pollStatus(std::string &out);
@@ -94,6 +144,11 @@ public:
 
     /** Set the nickname JS writes onto records. Empty clears it. */
     static void setNickname(const std::string &nickname);
+
+    /** Copy the current Privy/local nickname into the active player profile
+     *  and save it. Safe to call from any screen, including the main menu, so
+     *  sign-in does not have to wait for the Player Account screen to tick. */
+    static void adoptSignedInIdentity();
 
 };   // NightBridge
 

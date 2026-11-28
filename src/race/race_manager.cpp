@@ -1310,10 +1310,10 @@ core::stringw RaceManager::getDifficultyName(Difficulty diff) const
 {
     switch (diff)
     {
-        case RaceManager::DIFFICULTY_EASY:   return _("Testnet");   break;
-        case RaceManager::DIFFICULTY_MEDIUM: return _("Devnet"); break;
-        case RaceManager::DIFFICULTY_HARD:   return _("Mainnet");   break;
-        case RaceManager::DIFFICULTY_BEST:   return _("Mainnet Beta");   break;
+        case RaceManager::DIFFICULTY_EASY:   return _("Easy");      break;
+        case RaceManager::DIFFICULTY_MEDIUM: return _("Difficult"); break;
+        case RaceManager::DIFFICULTY_HARD:   return _("Hard");      break;
+        case RaceManager::DIFFICULTY_BEST:   return _("Hardest");   break;
         default:    Log::error("RaceManager", "Difficulty level '%u' is unknown.", diff);
                     // Uncomment to generate a crash and backtrace, if the cause of the
                     // incorrect difficulty level is unknown (i.e. not online servers' settings)

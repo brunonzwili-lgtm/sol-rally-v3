@@ -46,6 +46,9 @@ private:
     /** Scaling when rendering. */
     float m_scale;
 
+    /** Horizontal shear applied to the top of each glyph (italic look). */
+    float m_slant;
+
     /** True if shadow will be drawn when rendering. */
     bool m_shadow;
 
@@ -64,12 +67,14 @@ public:
                  bool thin_border = false, float scale = 1.0f,
                  bool shadow = false,
                  const video::SColor& shadow_color = video::SColor(0, 0, 0, 0),
-                 const video::SColor& border_color = video::SColor(0, 0, 0, 0))
+                 const video::SColor& border_color = video::SColor(0, 0, 0, 0),
+                  float slant = 0.0f)
     {
         m_black_border = black_border;
         m_colored_border = colored_border;
         m_thin_border = thin_border;
         m_scale = scale;
+        m_slant = slant;
         m_shadow = shadow;
         m_shadow_color = shadow_color;
         m_border_color = border_color;
@@ -81,6 +86,12 @@ public:
     // ------------------------------------------------------------------------
     /** Return the scaling. */
     float getScale() const                                  { return m_scale; }
+    // ------------------------------------------------------------------------
+    /** Set the italic-like horizontal shear. */
+    void setSlant(float slant)                              { m_slant = slant; }
+    // ------------------------------------------------------------------------
+    /** Return the italic-like horizontal shear. */
+    float getSlant() const                                   { return m_slant; }
     // ------------------------------------------------------------------------
     /** Set the color of shadow.
      *  \param col The color of shadow to be set. */

@@ -581,7 +581,7 @@ void cmdLineHelp()
     fprintf(stdout,
     "Usage: %s [OPTIONS]\n\n"
     "Run SuperTuxKart, a go-kart racing game that features "
-    "Tux and friends.\n\n"
+    "Sol Rally racers.\n\n"
     "Options:\n"
     "  -N,  --no-start-screen  Immediately start race without showing a "
                               "menu.\n"
@@ -752,7 +752,7 @@ void cmdDebugHelp()
     fprintf(stdout,
     "Usage: %s [OPTIONS]\n\n"
     "Run SuperTuxKart, a go-kart racing game that features "
-    "Tux and friends.\n\n"
+    "Sol Rally racers.\n\n"
     "Debug options (some work only if artist debug mode is enabled):\n"
     "       --debug=s                   s=all Log everything, s=addons Log addons management,\n"
     "                                   s=gui Log GUI events, s=flyable Log flyables,\n"
@@ -1097,7 +1097,7 @@ int handleCmdLine(bool has_server_config, bool has_parent_process)
         RaceManager::get()->setMinorMode(RaceManager::MINOR_MODE_SOCCER);
         std::vector<std::string> l;
         for (int i = 0; i < 8; i++)
-            l.push_back("tux");
+            l.push_back("emule");
         RaceManager::get()->setDefaultAIKartList(l);
         RaceManager::get()->setNumKarts(9);
         RaceManager::get()->setMaxGoal(30);
@@ -1117,7 +1117,7 @@ int handleCmdLine(bool has_server_config, bool has_parent_process)
         RaceManager::get()->setMinorMode(RaceManager::MINOR_MODE_3_STRIKES);
         std::vector<std::string> l;
         for (int i = 0; i < 8; i++)
-            l.push_back("tux");
+            l.push_back("emule");
         RaceManager::get()->setDefaultAIKartList(l);
         RaceManager::get()->setTrack(track);
         RaceManager::get()->setNumKarts(8);

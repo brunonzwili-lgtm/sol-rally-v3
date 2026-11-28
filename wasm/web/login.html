@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Sign in — Sol Rally</title>
+    <script src="/neon-config.js"></script>
+    <script src="/privy-config.js"></script>
+    <script src="/db.js?v=109"></script>
+    <style>
+      :root {
+        --orange: #ff7a1a;
+        --black: #0b0b0b;
+        --surface: #1a1a1a;
+        --line: #2a2a2a;
+        --text: #f5f5f5;
+        --muted: #bdbdbd;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        /* The orange-and-black wavy background from the game's GUI skin
+           (data/skins/common/background.jpg). The dark wash keeps the
+           sign-in card readable over it. */
+        background-color: var(--black);
+        background-image: linear-gradient(rgba(11, 11, 11, 0.42),
+                                          rgba(11, 11, 11, 0.42)),
+                          url('/gui_wavy_checker.jpg');
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: cover;
+        color: var(--text);
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #card {
+        width: 100%;
+        max-width: 440px;
+        padding: 28px;
+        background: rgba(14, 14, 14, 0.96);
+        border: 2px solid var(--orange);
+        border-radius: 22px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      }
+      h1 {
+        margin: 0;
+        color: var(--orange);
+        font-size: 28px;
+        font-style: italic;
+        letter-spacing: 2px;
+      }
+      h2 {
+        margin: 6px 0 22px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        margin: 8px 0;
+        padding: 12px 16px;
+        border: 1px solid var(--orange);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .btn:hover { background: #242424; }
+      .btn:focus-visible, input:focus-visible, a:focus-visible {
+        outline: 2px solid var(--orange);
+        outline-offset: 2px;
+      }
+      .btn.small { margin: 4px 0 0; padding: 9px 14px; font-size: 13px; }
+      .btn .icon {
+        width: 18px;
+        height: 18px;
+        margin-right: 10px;
+        vertical-align: -4px;
+      }
+      .btn.primary { background: var(--orange); color: var(--black); }
+      .divider {
+        margin: 18px 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .otp_block { margin-bottom: 14px; }
+      label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      input {
+        width: 100%;
+        margin-bottom: 8px;
+        padding: 11px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 14px;
+      }
+      #login_status {
+        min-height: 20px;
+        margin: 16px 0 0;
+        text-align: center;
+        color: var(--orange);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .back, .link {
+        display: block;
+        margin-top: 14px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        text-decoration: none;
+      }
+      .back:hover, .link:hover { color: var(--orange); }
+      #account_line { font-size: 15px; font-weight: 800; margin: 0 0 14px; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .wallet {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        margin-bottom: 6px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        font-size: 12px;
+      }
+      .wallet span { color: var(--orange); text-transform: uppercase; }
+      .wallet code { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div id="card">
+      <h1>SOL RALLY</h1>
+      <h2>Sign in / Create account</h2>
+
+      <div id="signed_out">
+        <div id="social_methods"></div>
+        <div class="divider">or with a one-time code</div>
+        <div id="otp_methods">
+          <div id="otp_email" class="otp_block">
+            <label for="email_input">Email</label>
+            <input id="email_input" type="email" placeholder="you@example.com" autocomplete="email">
+            <button id="email_send" class="btn">Send email code</button>
+          </div>
+          <div id="otp_sms" class="otp_block">
+            <label for="phone_input">Phone</label>
+            <input id="phone_input" type="tel" placeholder="+1 555 555 5555" autocomplete="tel">
+            <button id="sms_send" class="btn">Send SMS code</button>
+          </div>
+          <div id="code_step" hidden>
+            <label for="code_input">Verification code</label>
+            <input id="code_input" inputmode="numeric" placeholder="6-digit code" autocomplete="one-time-code">
+            <button id="code_verify" class="btn primary">Verify &amp; sign in</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="signed_in" hidden>
+        <p id="account_line"></p>
+        <div id="wallet_list"></div>
+        <button id="create_wallets" class="btn primary">Create wallets</button>
+        <button id="sign_out" class="btn">Sign out</button>
+        <a class="link" href="/">Continue to game →</a>
+      </div>
+
+      <p id="login_status">Loading…</p>
+    </div>
+    <script type="module" src="/privy-login.js?v=12"></script>
+  </body>
+</html>

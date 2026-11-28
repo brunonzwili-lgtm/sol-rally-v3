@@ -37,7 +37,25 @@
 #include "states_screens/main_menu_screen.hpp"
 #include "states_screens/online/register_screen.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+// The JS overlay calls this to leave the Player Account screen. Keep the most
+// recently opened screen so the callback works for both the standalone and
+// tabbed variants.
+static BaseUserScreen* s_overlay_user_screen = NULL;
+#endif
+
 using namespace GUIEngine;
+
+// ----------------------------------------------------------------------------
+
+#ifdef __EMSCRIPTEN__
+extern "C" void EMSCRIPTEN_KEEPALIVE solrallyCloseAccountOverlay()
+{
+    if (s_overlay_user_screen != NULL)
+        s_overlay_user_screen->closeFromOverlay();
+}   // solrallyCloseAccountOverlay
+#endif
 
 // ----------------------------------------------------------------------------
 
@@ -52,6 +70,7 @@ BaseUserScreen::BaseUserScreen(const std::string &name) : Screen(name.c_str())
     m_pending_action      = PA_NONE;
     m_pending_elapsed     = 0.0f;
     m_is_first_screen     = false;
+    m_pending_otp_type    = "";
 }   // BaseUserScreen
 
 // ----------------------------------------------------------------------------
@@ -77,6 +96,19 @@ void BaseUserScreen::loadedFromFile()
 
     m_wallet_label = getWidget<LabelWidget>("wallet_info");
 
+    // The old local password form and the single-profile ribbon are no longer
+    // the account UI. They stay in the XML only so the existing code paths
+    // that read them remain valid; hide them everywhere now.
+    const char* legacy[] = {
+        "players", "label_username", "username", "label_password", "password",
+        "label_repeat_password", "repeat_password", "tab_login", "tab_register"
+    };
+    for (unsigned int i = 0; i < sizeof(legacy) / sizeof(legacy[0]); i++)
+    {
+        Widget* w = getWidget<Widget>(legacy[i]);
+        if (w != NULL) w->setVisible(false);
+    }
+    m_pending_otp_type = "";
 }   // loadedFromFile
 
 // ----------------------------------------------------------------------------
@@ -114,6 +146,13 @@ void BaseUserScreen::beforeAddingWidget()
  */
 void BaseUserScreen::init()
 {
+#ifdef __EMSCRIPTEN__
+    s_overlay_user_screen = this;
+    // The in-game GUI cannot reproduce the CSS of /login.html, so show the
+    // real page as a DOM overlay instead of the STK widgets behind it.
+    NightBridge::showPlayerAccountOverlay();
+#endif
+
     // The behaviour of the screen is slightly different at startup, i.e.
     // when it is the first screen: cancel means "play as guest" there, since
     // a player who does not want a wallet still has to get to the menu.
@@ -293,21 +332,28 @@ void BaseUserScreen::selectUser(int index)
 }   // selectUser
 
 // ----------------------------------------------------------------------------
-/** Make the entry fields either visible or invisible.
- *  \param online Online state, which dicates if the entry fields are
- *         visible (true) or not.
+std::string BaseUserScreen::textValue(const char* id)
+{
+    TextBoxWidget* tb = getWidget<TextBoxWidget>(id);
+    if (tb == NULL) return std::string();
+    return StringUtils::wideToUtf8(tb->getText());
+}   // textValue
+
+// ----------------------------------------------------------------------------
+/** The legacy local-account fields are kept in the XML but never shown: all
+ *  sign-in now happens through the Privy buttons on this screen.
  */
 void BaseUserScreen::makeEntryFieldsVisible()
 {
-    // Wallet-based identity: the nickname is the display name, the wallet is
-    // the identity. No password fields any more.
-    getWidget<LabelWidget>("label_username")->setVisible(true);
-    m_username_tb->setVisible(true);
-
-    // Password field is always available; repeat only in register mode.
-    if (getWidget<LabelWidget>("label_password") != NULL)
-        getWidget<LabelWidget>("label_password")->setVisible(true);
-    m_password_tb->setVisible(true);
+    const char* legacy[] = {
+        "label_username", "username", "label_password", "password",
+        "label_repeat_password", "repeat_password", "tab_login", "tab_register"
+    };
+    for (unsigned int i = 0; i < sizeof(legacy) / sizeof(legacy[0]); i++)
+    {
+        Widget* w = getWidget<Widget>(legacy[i]);
+        if (w != NULL) w->setVisible(false);
+    }
 
     if (m_online_cb != NULL)
         m_online_cb->setVisible(false);
@@ -331,33 +377,29 @@ void BaseUserScreen::setMode(AccountMode mode)
 // ----------------------------------------------------------------------------
 void BaseUserScreen::refreshModeWidgets()
 {
-    const bool registering = (m_mode == MODE_REGISTER);
+    // No login/register tabs and no password form any more. Keep the widgets
+    // alive for the legacy code paths, but never let them reappear.
     if (m_repeat_password_tb != NULL)
-        m_repeat_password_tb->setVisible(registering);
+        m_repeat_password_tb->setVisible(false);
     if (getWidget<LabelWidget>("label_repeat_password") != NULL)
-        getWidget<LabelWidget>("label_repeat_password")->setVisible(registering);
-
-    // Mark the active tab with a bullet rather than disabling the other one,
-    // so both stay clickable.
-    ButtonWidget *tab_login = getWidget<ButtonWidget>("tab_login");
-    if (tab_login != NULL)
-        tab_login->setLabel(registering ? _("Log In") : _("\xE2\x80\xA2 Log In"));
-    ButtonWidget *tab_register = getWidget<ButtonWidget>("tab_register");
-    if (tab_register != NULL)
-        tab_register->setLabel(registering ? _("\xE2\x80\xA2 Register") : _("Register"));
+        getWidget<LabelWidget>("label_repeat_password")->setVisible(false);
+    if (getWidget<ButtonWidget>("tab_login") != NULL)
+        getWidget<ButtonWidget>("tab_login")->setVisible(false);
+    if (getWidget<ButtonWidget>("tab_register") != NULL)
+        getWidget<ButtonWidget>("tab_register")->setVisible(false);
 
     LabelWidget *hint = getWidget<LabelWidget>("mode_hint");
     if (hint != NULL)
     {
         if (!AccountStore::isSignedIn())
         {
-            hint->setText(_("Not signed in. Sign up or sign in to save "
-                            "your name and submit laps."), false);
-        }        else
+            hint->setText(_("Choose a sign-in method to save your name and "
+                            "submit laps, or continue as a guest."), false);
+        }
+        else
         {
-            hint->setText(registering
-                ? _("Sign up to create an account for your name and laps.")
-                : _("Signed in. Your nickname carries into races and the leaderboard."), false);
+            hint->setText(_("Signed in. Your nickname carries into races "
+                            "and the leaderboard."), false);
         }
     }
 }   // refreshModeWidgets
@@ -563,15 +605,18 @@ void BaseUserScreen::refreshWalletLabel()
     if (m_wallet_label == NULL)
         return;
 
-    const std::string addr = NightBridge::connectedAccount();
+    // Prefer the Privy embedded wallet address. The old connected account is
+    // "privy:<id>" now, which is an identity, not a wallet.
+    std::string addr = NightBridge::privyWalletAddress();
+    if (addr.empty()) addr = NightBridge::connectedAccount();
 
     if (addr.empty())
     {
-        // No account linked yet. Point people to the actions that actually
-        // exist on this screen: signing up or signing in.
-        m_wallet_label->setText(m_mode == MODE_REGISTER
-            ? _("Not signed up yet - sign up below to save your name and laps.")
-            : _("Not signed in - sign in below to save your name and laps."), false);
+        m_wallet_label->setText(
+            AccountStore::isSignedIn()
+                ? _("Signed in - create a wallet to save your name and laps.")
+                : _("Not signed in - sign in above to save your name and laps."),
+            false);
         return;
     }
 
@@ -588,32 +633,9 @@ void BaseUserScreen::refreshWalletLabel()
 // ----------------------------------------------------------------------------
 void BaseUserScreen::applySignedInIdentity()
 {
-    const std::string nick = AccountStore::currentNickname();
-    if (nick.empty())
-        return;
-
-    // Adopting the nickname as the profile name is what makes it carry
-    // through the game: high scores and story mode record this name. Prefer
-    // the ribbon selection, but fall back to the current player so this works
-    // even when nothing is selected.
-    PlayerProfile *player = getSelectedPlayer();
-    if (player == NULL)
-        player = PlayerManager::getCurrentPlayer();
-    if (player == NULL && PlayerManager::get()->getNumPlayers() > 0)
-        player = PlayerManager::get()->getPlayer(0);
-
-    if (player != NULL && player->getName() != StringUtils::toWString(nick))
-    {
-        player->setName(StringUtils::toWString(nick));
-        PlayerManager::get()->setCurrentPlayer(player);
-        PlayerManager::get()->save();
-    }
-
-    // Tell the Neon layer which nickname to stamp on future race records.
-    // No write here: the nickname already lives in the `account` entity from
-    // register/login, and submitRaceResult copies it onto each record. Writing
-    // a separate entity on every sign-in would just cost gas to duplicate it.
-    NightBridge::setNickname(nick);
+    // The shared helper also runs from the main menu, because signing in now
+    // closes this screen before its onUpdate() can consume the sign-in event.
+    NightBridge::adoptSignedInIdentity();
 }   // applySignedInIdentity
 
 // ----------------------------------------------------------------------------
@@ -645,34 +667,11 @@ void BaseUserScreen::eventCallback(Widget* widget,
                              m_options_widget->getSelectionIDString(player_id);
         if (button == "ok")
         {
-            // OK is the single primary action, and what it does depends on
-            // the tab: register, log in, or just continue.
-            if (!AccountStore::isSignedIn())
-            {
-                if (m_mode == MODE_REGISTER)
-                    doRegister();
-                else
-                    doLogin();
-                return;
-            }
-
-            // Never leave with a nameless profile: it would show as a blank
-            // label everywhere. Adopt whatever nickname was typed, so the
-            // game always displays the player's own input.
-            std::string typed = StringUtils::wideToUtf8(m_username_tb->getText());
-            if (!typed.empty())
-            {
-                PlayerProfile *player = getSelectedPlayer();
-                if (player != NULL)
-                {
-                    player->setName(StringUtils::toWString(typed));
-                    PlayerManager::get()->setCurrentPlayer(player);
-                    PlayerManager::get()->save();
-                }
-                NightBridge::setNickname(typed);
-            }
-
-            login();
+            // Sign-in is handled by the Privy buttons on this screen, so OK
+            // now simply continues with whatever identity is active.
+            if (AccountStore::isSignedIn())
+                applySignedInIdentity();
+            closeScreen();
         }   // button==ok
         else if (button == "new_user")
         {
@@ -710,6 +709,62 @@ void BaseUserScreen::eventCallback(Widget* widget,
             deletePlayer();
         }
     }   // options
+    else if (name == "privy_google")
+        NightBridge::privySignIn("google");
+    else if (name == "privy_apple")
+        NightBridge::privySignIn("apple");
+    else if (name == "privy_twitter")
+        NightBridge::privySignIn("twitter");
+    else if (name == "privy_discord")
+        NightBridge::privySignIn("discord");
+    else if (name == "email_send")
+    {
+        const std::string value = textValue("email_input");
+        m_pending_otp_type = "email";
+        if (value.empty())
+        {
+            m_info_widget->setText(_("Enter your email first."), true);
+            m_info_widget->setErrorColor();
+        }
+        else
+            NightBridge::privySendCode("email", value);
+    }
+    else if (name == "sms_send")
+    {
+        const std::string value = textValue("phone_input");
+        m_pending_otp_type = "sms";
+        if (value.empty())
+        {
+            m_info_widget->setText(_("Enter your phone number first."), true);
+            m_info_widget->setErrorColor();
+        }
+        else
+            NightBridge::privySendCode("sms", value);
+    }
+    else if (name == "code_verify")
+    {
+        const std::string code = textValue("code_input");
+        if (m_pending_otp_type.empty())
+        {
+            m_info_widget->setText(_("Request a code first."), true);
+            m_info_widget->setErrorColor();
+        }
+        else if (code.empty())
+        {
+            m_info_widget->setText(_("Enter the code."), true);
+            m_info_widget->setErrorColor();
+        }
+        else
+        {
+            const std::string value = textValue(
+                m_pending_otp_type == "email" ? "email_input" : "phone_input");
+            NightBridge::privyVerifyCode(m_pending_otp_type, value, code);
+        }
+    }
+    else if (name == "create_wallets")
+    {
+        NightBridge::privyCreateWallets();
+    }
     else if (name == "tab_login")
     {
         setMode(MODE_LOGIN);
@@ -730,6 +785,7 @@ void BaseUserScreen::eventCallback(Widget* widget,
         fillFieldsFromSession();
         if (getWidget<ButtonWidget>("sign_out") != NULL)
             getWidget<ButtonWidget>("sign_out")->setVisible(false);
+        refreshModeWidgets();
         m_info_widget->setText(_("Signed out."), false);
     }
     else if (name == "login")
@@ -788,6 +844,12 @@ void BaseUserScreen::closeScreen()
         StateManager::get()->resetAndGoToScreen(MainMenuScreen::getInstance());
     }
 }   // closeScreen
+
+// ----------------------------------------------------------------------------
+void BaseUserScreen::closeFromOverlay()
+{
+    closeScreen();
+}   // closeFromOverlay
 
 // ----------------------------------------------------------------------------
 /** Called when OK or OK-and-save is clicked.
@@ -888,6 +950,16 @@ void BaseUserScreen::onUpdate(float dt)
     // Register/login settle asynchronously (password hashing goes through
     // Web Crypto), so drain the outcome here rather than blocking.
     pollAccountResult();
+
+    // A Privy sign-in completed in JS: adopt the nickname into the local
+    // profile so it carries into races without another click.
+    if (NightBridge::consumePrivySignIn())
+    {
+        applySignedInIdentity();
+        refreshModeWidgets();
+        ButtonWidget *sign_out = getWidget<ButtonWidget>("sign_out");
+        if (sign_out != NULL) sign_out->setVisible(true);
+    }
 
     // Action feedback goes to the message line; the wallet line below it is
     // reserved for connection state only. Keeping them separate stops a
@@ -1049,6 +1121,10 @@ void BaseUserScreen::doDeletePlayer()
 // ----------------------------------------------------------------------------
 void BaseUserScreen::unloaded()
 {
+#ifdef __EMSCRIPTEN__
+    if (s_overlay_user_screen == this) s_overlay_user_screen = NULL;
+    NightBridge::hidePlayerAccountOverlay();
+#endif
 }   // unloaded
 
 // ============================================================================

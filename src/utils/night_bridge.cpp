@@ -20,6 +20,13 @@
 
 #include "utils/night_bridge.hpp"
 
+#include "config/player_manager.hpp"
+#include "utils/account_store.hpp"
+#include "utils/string_utils.hpp"
+
+#include <map>
+#include <sstream>
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -31,6 +38,11 @@ static char s_line_buf[32768] = {0};
 static char s_status_buf[2048] = {0};
 static char s_nick_buf[1024] = {0};
 static char s_addr_buf[1024] = {0};
+static char s_kart_access_buf[4096] = {0};
+static char s_kart_status_buf[1024] = {0};
+static std::map<std::string, bool> s_kart_access;
+static std::string s_kart_access_status;
+static int s_kart_access_version = -1;
 
 // The race waiting to be submitted. Held here rather than in JS because it is
 // produced by the race and consumed by a screen the player may not open for
@@ -123,6 +135,244 @@ void NightBridge::connectWallet()
     });
 #endif
 }   // connectWallet
+
+// ---------------------------------------------------------------------------
+void NightBridge::showPlayerAccountOverlay()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        if (globalThis.__solrallyShowAccountOverlay)
+            globalThis.__solrallyShowAccountOverlay();
+    });
+#endif
+}   // showPlayerAccountOverlay
+
+// ---------------------------------------------------------------------------
+void NightBridge::hidePlayerAccountOverlay()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        if (globalThis.__solrallyHideAccountOverlay)
+            globalThis.__solrallyHideAccountOverlay();
+    });
+#endif
+}   // hidePlayerAccountOverlay
+
+// ---------------------------------------------------------------------------
+void NightBridge::showKartMarketOverlay()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        if (globalThis.__solrallyShowKartMarket)
+            globalThis.__solrallyShowKartMarket();
+    });
+#endif
+}   // showKartMarketOverlay
+
+// ---------------------------------------------------------------------------
+void NightBridge::hideKartMarketOverlay()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        if (globalThis.__solrallyHideKartMarket)
+            globalThis.__solrallyHideKartMarket();
+    });
+#endif
+}   // hideKartMarketOverlay
+
+// ---------------------------------------------------------------------------
+// Privy calls all go through one tiny global installed by privy-auth.js. The
+// bridge only decodes the C strings, forwards the call, and lets the JS side
+// publish a status line that pollStatus() will pick up.
+// ---------------------------------------------------------------------------
+void NightBridge::privySignIn(const std::string &provider)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const p = globalThis.__solrallyPrivy;
+        if (!p || !p.ready)
+        {
+            globalThis.__solrallyStatus = 'Sign-in is not configured';
+            globalThis.__solrallyStatusReady = 1;
+            return;
+        }
+        p.startOAuth(UTF8ToString($0)).catch(function (e) {
+            globalThis.__solrallyStatus = 'Sign-in error: ' +
+                String(e && e.message ? e.message : e).slice(0, 120);
+            globalThis.__solrallyStatusReady = 1;
+        });
+    }, provider.c_str());
+#endif
+}   // privySignIn
+
+// ---------------------------------------------------------------------------
+void NightBridge::privySendCode(const std::string &type,
+                                const std::string &value)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const p = globalThis.__solrallyPrivy;
+        if (!p || !p.ready)
+        {
+            globalThis.__solrallyStatus = 'Sign-in is not configured';
+            globalThis.__solrallyStatusReady = 1;
+            return;
+        }
+        p.sendCode(UTF8ToString($0), UTF8ToString($1)).catch(function (e) {
+            globalThis.__solrallyStatus = 'Code error: ' +
+                String(e && e.message ? e.message : e).slice(0, 120);
+            globalThis.__solrallyStatusReady = 1;
+        });
+    }, type.c_str(), value.c_str());
+#endif
+}   // privySendCode
+
+// ---------------------------------------------------------------------------
+void NightBridge::privyVerifyCode(const std::string &type,
+                                  const std::string &value,
+                                  const std::string &code)
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const p = globalThis.__solrallyPrivy;
+        if (!p || !p.ready)
+        {
+            globalThis.__solrallyStatus = 'Sign-in is not configured';
+            globalThis.__solrallyStatusReady = 1;
+            return;
+        }
+        p.verifyCode(UTF8ToString($0), UTF8ToString($1), UTF8ToString($2))
+         .catch(function (e) {
+            globalThis.__solrallyStatus = 'Sign-in error: ' +
+                String(e && e.message ? e.message : e).slice(0, 120);
+            globalThis.__solrallyStatusReady = 1;
+        });
+    }, type.c_str(), value.c_str(), code.c_str());
+#endif
+}   // privyVerifyCode
+
+// ---------------------------------------------------------------------------
+void NightBridge::privyCreateWallets()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const p = globalThis.__solrallyPrivy;
+        if (!p || !p.ready)
+        {
+            globalThis.__solrallyStatus = 'Sign-in is not configured';
+            globalThis.__solrallyStatusReady = 1;
+            return;
+        }
+        p.createWallets().catch(function (e) {
+            globalThis.__solrallyStatus = 'Wallet error: ' +
+                String(e && e.message ? e.message : e).slice(0, 120);
+            globalThis.__solrallyStatusReady = 1;
+        });
+    });
+#endif
+}   // privyCreateWallets
+
+// ---------------------------------------------------------------------------
+bool NightBridge::consumePrivySignIn()
+{
+#ifdef __EMSCRIPTEN__
+    return (bool)EM_ASM_INT({
+        const done = !!globalThis.__solrallyPrivySignedIn;
+        globalThis.__solrallyPrivySignedIn = 0;
+        return done ? 1 : 0;
+    });
+#else
+    return false;
+#endif
+}   // consumePrivySignIn
+
+// ---------------------------------------------------------------------------
+std::string NightBridge::privyWalletAddress()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const buf = $0;
+        const addr = String(globalThis.__solrallyWallet || '');
+        const enc = new TextEncoder();
+        for (let i = 0; i < 1024; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(addr), buf);
+    }, (int)s_addr_buf);
+    return std::string(s_addr_buf);
+#else
+    return std::string();
+#endif
+}   // privyWalletAddress
+
+// ---------------------------------------------------------------------------
+void NightBridge::refreshKartAccess()
+{
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        const api = globalThis.__solrallyKartAccess;
+        if (api && typeof api.refresh === 'function')
+            api.refresh().catch(function () {});
+    });
+#endif
+}   // refreshKartAccess
+
+// ---------------------------------------------------------------------------
+bool NightBridge::pollKartAccess(std::string &out)
+{
+#ifdef __EMSCRIPTEN__
+    const int version = EM_ASM_INT({ return globalThis.__solrallyKartAccessVersion || 0; });
+    if (version == s_kart_access_version) return false;
+    s_kart_access_version = version;
+
+    EM_ASM({
+        const buf = $0;
+        const txt = globalThis.__solrallyKartAccessBlob || '';
+        const enc = new TextEncoder();
+        for (let i = 0; i < 4096; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(txt), buf);
+    }, (int)s_kart_access_buf);
+
+    EM_ASM({
+        const buf = $0;
+        const txt = globalThis.__solrallyKartAccessStatus || '';
+        const enc = new TextEncoder();
+        for (let i = 0; i < 1024; i++) HEAPU8[buf + i] = 0;
+        HEAPU8.set(enc.encode(txt), buf);
+    }, (int)s_kart_status_buf);
+
+    out = std::string(s_kart_access_buf);
+    s_kart_access_status = std::string(s_kart_status_buf);
+    s_kart_access.clear();
+
+    std::istringstream rows(out);
+    std::string row;
+    while (std::getline(rows, row, '|'))
+    {
+        const size_t split = row.rfind(':');
+        if (split == std::string::npos || split == 0 ||
+            split + 1 >= row.size()) continue;
+        const std::string ident = row.substr(0, split);
+        s_kart_access[ident] = row.substr(split + 1) == "1";
+    }
+    return true;
+#else
+    (void)out;
+    return false;
+#endif
+}   // pollKartAccess
+
+// ---------------------------------------------------------------------------
+bool NightBridge::isKartUnlocked(const std::string &ident)
+{
+    if (ident.empty()) return false;
+    std::map<std::string, bool>::const_iterator it = s_kart_access.find(ident);
+    return it != s_kart_access.end() && it->second;
+}   // isKartUnlocked
+
+// ---------------------------------------------------------------------------
+std::string NightBridge::kartAccessStatus()
+{
+    return s_kart_access_status;
+}   // kartAccessStatus
 
 // ---------------------------------------------------------------------------
 bool NightBridge::pollStatus(std::string &out)
@@ -289,7 +539,36 @@ void NightBridge::setNickname(const std::string &nickname)
     EM_ASM({
         const api = globalThis.solrallyArkiv;
         if (!api) return;
-        api.setNickname(api.readCString($0));
+        // Menu/profile adoption only mirrors the name into JS. It must not call
+        // setNickname(), which would clear the pending first-time gate.
+        if (typeof api.syncNickname === 'function')
+            api.syncNickname(api.readCString($0));
+        else api.setNickname(api.readCString($0));
     }, (int)nickname.c_str());
 #endif
 }   // setNickname
+
+// ---------------------------------------------------------------------------
+void NightBridge::adoptSignedInIdentity()
+{
+    const std::string nick = AccountStore::currentNickname();
+    if (nick.empty()) return;
+
+    // This runs from whichever screen is on top, so it cannot rely on a
+    // ribbon selection. Fall back to the first profile if needed.
+    PlayerProfile *player = PlayerManager::getCurrentPlayer();
+    if (player == NULL && PlayerManager::get()->getNumPlayers() > 0)
+        player = PlayerManager::get()->getPlayer(0);
+    if (player == NULL) return;
+
+    if (player->getName() != StringUtils::toWString(nick))
+    {
+        player->setName(StringUtils::toWString(nick));
+        PlayerManager::get()->setCurrentPlayer(player);
+        PlayerManager::get()->save();
+    }
+
+    // Keep the JS-side record stamping in sync with the profile the player
+    // actually sees in the menu.
+    NightBridge::setNickname(nick);
+}   // adoptSignedInIdentity
