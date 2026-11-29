@@ -1,8 +1,8 @@
 # Sol Rally
 
-> A themed 3D kart racer that runs in the browser, with real-time rooms and an optional online leaderboard.
+> A themed 3D kart racer that runs in the browser, with real-time rooms, a devnet kart store, and a local agent arena adapter.
 
-Sol Rally is a C++/Irrlicht kart racing game cross-compiled to WebAssembly. The landing page, game UI, icons, skins and track art are themed for Sol Rally. The game streams its asset packs into the browser in the background, caches them in IndexedDB, and can run a full race without a game server.
+Sol Rally is a C++/Irrlicht kart racing game cross-compiled to WebAssembly. The landing page, game UI, icons, skins, karts and track art are themed for Sol Rally. The game streams its asset packs into the browser in the background, caches them in IndexedDB, and can run a full race without a game server.
 
 This README describes what is actually in the repository today.
 
@@ -20,6 +20,7 @@ This README describes what is actually in the repository today.
 - [Building from Source](#building-from-source)
 - [Working with Game Assets](#working-with-game-assets)
 - [Multiplayer](#multiplayer)
+- [Solana Store, Identity, and Agents](#solana-store-identity-and-agents)
 - [Leaderboard and Accounts](#leaderboard-and-accounts)
 - [Testing](#testing)
 - [Deployment](#deployment)
@@ -34,13 +35,15 @@ This README describes what is actually in the repository today.
 
 ## Overview
 
-There are three tracked areas in this repository:
+There are three main tracked areas in this repository, plus the Worker source and the local agent adapter:
 
 1. `src/` - the C++ game engine (physics, AI, items, tracks, karts, in-game GUI).
 2. `data/` - built-in configuration, GUI layouts, icons, skins, shaders and translations.
 3. `wasm/` - the Emscripten build scripts and the static web site in `wasm/web/`.
+4. `multiplayer/` - the tracked Cloudflare Worker room service and its protocol notes.
+5. `byte-arena/` - the local Byte agent adapter and its game manifest.
 
-Two more things are needed for a complete setup, but they are **not** in this repository: a raw asset pack (karts, tracks, music, textures) and the multiplayer Worker source. The Worker is already deployed and is reached by URL. A fresh clone therefore has no compiled WASM engine and no packed asset archives - those are gitignored build outputs you must build or copy in.
+A raw asset pack (karts, tracks, music, textures) and build outputs are **not** in this repository. The Worker source is tracked here and is deployed separately; the game reaches it by URL. A fresh clone therefore has no compiled WASM engine and no packed asset archives - those are gitignored build outputs you must build or copy in.
 
 ```
   +---------------------- THIS REPOSITORY (tracked) -----------------------+
@@ -48,6 +51,9 @@ Two more things are needed for a complete setup, but they are **not** in this re
   |  src/          C++ engine + in-game screens                             |
   |  data/         built-in config, GUI, skins, shaders, translations       |
   |  wasm/         build scripts + the static site in wasm/web/             |
+  |  multiplayer/  Cloudflare Worker room service source                   |
+  |  byte-arena/   local Byte agent adapter + BYTE_GAME.md                  |
+  |  android/      two tracked Seeker WebView bridge classes                |
   |  .github/      issue and pull-request templates                         |
   |  root docs     README, INSTALL, NETWORKING, CHANGELOG, CMakeLists.txt   |
   +------------------------------------------------------------------------+
@@ -56,8 +62,8 @@ Two more things are needed for a complete setup, but they are **not** in this re
                                     v
   +-------------------- EXTERNAL / LOCAL-ONLY (not tracked) ----------------+
   |  asset pack       raw karts, tracks, music, textures you supply         |
-  |  Worker source    Cloudflare Worker + Durable Object, deployed separately|
   |  build output     cmake_build/, wasm/web/game/, wasm/prefix/, ~/emsdk    |
+  |  credentials      config.json, neon-config.js, Privy secret (server)    |
   +------------------------------------------------------------------------+
 ```
 
@@ -67,15 +73,19 @@ Two more things are needed for a complete setup, but they are **not** in this re
 | --- | --- |
 | C++ engine compiled to `wasm32` | Working |
 | WebGL rendering, audio, input, saved settings | Working |
-| Low / mid / high asset tiers, 20 MB chunked download with progress | Working |
+| Low / mid / high asset tiers, 20 MB chunked download with progress | Working; archives repacked at `data_version` 153 |
 | IndexedDB cache for assets and saves | Working |
-| Sol Rally landing page, top navigation, vertical pills, themed panels and item icons | Working |
+| Sol Rally landing page, top navigation, vertical pills, themed panels and item icons | Working; track/GP screens and thumbnails were rebranded in the same pass |
 | Mobile-friendly landing page and touch driving controls | Working |
-| In-game multiplayer room screen and remote karts | Working |
-| Cloudflare Worker room service | Deployed and working |
+| Seven branded karts and the in-game Kart Market | Working; cosmetic unlocks only, all kart stats are equal |
+| Solana devnet kart store | Working on devnet; the Worker checks entitlement PDAs before a race |
+| Privy sign-in and Solana Seeker Connect | Working locally; the public build relays Privy auth same-origin |
+| In-game multiplayer room screen and remote karts | Working end to end in two browsers |
+| Cloudflare Worker room service | Deployed and working; source kept in `multiplayer/` |
 | Online leaderboard backed by Neon Postgres | Working |
 | Guest lap recording | Working; guest laps are stored but hidden from the public board |
-| Custom kart/character **models** | Not implemented; shipped reskins are texture-only |
+| Byte Arena agent adapter | Local only; not uploaded to Byte or deployed |
+| Custom kart/character **geometry** | Not implemented; shipped karts are texture reskins on existing models |
 
 ---
 
@@ -84,18 +94,25 @@ Two more things are needed for a complete setup, but they are **not** in this re
 ### Implemented
 
 - **Full kart racing in the browser.** Physics, AI opponents, item boxes, laps, results, replay data and audio.
-- **Sol Rally presentation.** Themed landing page with looping background video, top pill navigation, vertical pills, transparent panels, orange outlines, 3-per-row track grid, themed GUI skins, icons and effects.
+- **Sol Rally presentation.** Themed landing page with looping background video, top pill navigation, vertical pills, transparent panels, orange outlines, 3-per-row track grid, themed GUI skins, icons and effects. The track select and grand-prix screens and their thumbnails were reworked with the new branding.
+- **Seven branded karts.** Sonic, Havoc, Kiki, Rabbi, Nitro, Phantom and Foxy are selectable in game. They are new textures/icons on existing engine models (`emule`, `newkart3` through `newkart7`, and `piratefox`); handling and speed are identical, so unlocks are cosmetic.
+- **In-game Kart Market.** Opened from the game, not from a landing-page link. It reads a devnet catalog, shows the seven cards, and uses an embedded checkout iframe with `credentialless` embedding. There is no visible `/kart-store.html` link in the game shell.
+- **Active devnet store.** A Solana devnet program owns store/treasury PDAs and per-kart entitlement PDAs. The multiplayer Worker rejects a locked kart before a race starts; the paid karts are Kiki, Rabbi and Phantom.
+- **Identity options.** Privy handles public sign-up/sign-in through a same-origin Vercel relay, with local-account fallback. A Solana Seeker button uses Wallet Standard / Seeker Connect and feeds the same entitlement snapshot.
 - **Quality tiers.** Low (256 px textures), mid (512 px) and high (1024 px) packs are packed separately; the player picks one on the landing page.
 - **Fast repeat loads.** Assets and saves are cached in IndexedDB; a version key in `wasm/web/script.js` invalidates the cache when assets change.
 - **Touch controls.** The landing page scrolls on small screens so **Start Game** stays reachable, and driving controls are available on phones.
-- **Real-time multiplayer.** Create or join a room by code, see the roster, ready up, and let the host start a race. A room pins its track, quality tier, lap count and seed so everyone loads the same content.
+- **Real-time multiplayer.** Create or join a room by code, see the roster, ready up, and let the host start a race. A room pins its track, quality tier, lap count and seed so everyone loads the same content. This path is now verified in two simultaneous browser tabs, including remote kart state.
 - **Online leaderboard.** Race records go to a Neon Postgres table through a small JS bridge. If the database is not configured, results fall back to local storage.
+- **Byte Arena adapter.** A local Node HTTP server implements Byte's game contract for agent-vs-agent races, with a spectator page and deterministic, server-scored results.
 - **Local development server** that sends the COOP/COEP/CORP headers WebAssembly needs.
 
 ### Not implemented
 
 - New kart/driver geometry. Reskins shipped so far replace textures on existing models; the engine only loads `.spm` and `.b3d` models.
 - Native desktop/mobile packaging. The supported target is the browser build.
+- Live staking, a peer-to-peer shop, and additional chains. These are roadmap items; no money rails are enabled today.
+- Native Seeker Kotlin flow and a public Byte upload. The web Wallet Standard path and the local Byte adapter are the shipped versions.
 
 ---
 
@@ -104,7 +121,9 @@ Two more things are needed for a complete setup, but they are **not** in this re
 - The game has been played end to end in two browser tabs at the same time: room created, second player joined, both readied, host started, both entered the same track, and remote kart state was received.
 - A mismatched quality tier is rejected on join with a clear message.
 - The leaderboard screen can read and write records when a Neon connection is configured.
-- The shipped version identifier is `98` in `wasm/web/script.js`, and the high/mid/low archives were repacked for that version.
+- The current cache version is `153` in `wasm/web/script.js`. The high/mid/low archives and the kart catalog (`?v=3`) were repacked for that version.
+- The last production deploy was commit `f73e9b8` ("Keep kart unlocks inside the game and ship multiplayer store"). `solrally.vercel.app` still serves `script.js?v=168`, `solrally.js?v=134`, `privy-auth.js?v=18`, `kart-store.js?v=5` and `multiplayer.js?v=113`.
+- That live site does **not** serve `seeker.js`. The local `neon` branch serves `script.js?v=169` plus `seeker.js`; its tip is `082876a` ("Add local Byte Arena agent arena and Solana Seeker hook"). No deploy followed that commit.
 - The `neon` branch is the release branch. The default branch is not used for this build.
 
 ---
@@ -227,9 +246,12 @@ The loader downloads the selected data archive in numbered 20 MB chunks with a m
   | state                      | owner / storage                                   |
   +----------------------------+---------------------------------------------------+
   | physics, laps, AI, items   | each player's browser (local simulation)          |
-  | settings, unlocked content | IndexedDB in each browser                         |
+  | settings, unlocked content | IndexedDB snapshot; devnet kart PDAs are source   |
+  | wallet identity            | Privy or Seeker address; no private key in browser |
   | asset packs                | static host; cached in IndexedDB                  |
   | roster, ready, start       | Cloudflare Durable Object, one per room code      |
+  | kart entitlement check     | Worker reads devnet PDAs before race start        |
+  | agent arena runs           | in-memory state in the local Byte adapter         |
   | race results, leaderboard  | Neon Postgres (localStorage fallback)             |
   +----------------------------+---------------------------------------------------+
 ```
@@ -311,6 +333,14 @@ To verify that the right engine files are being served:
 curl -I http://localhost:8000/game/solrally.wasm
 curl -s http://localhost:8000/config.json
 ```
+
+For the local agent arena, run the adapter in a second terminal:
+
+```bash
+node byte-arena/server.mjs
+```
+
+It listens on <http://127.0.0.1:8787/> and is only a local test server. See [Solana Store, Identity, and Agents](#solana-store-identity-and-agents) for the Byte contract and Seeker settings.
 
 ---
 
@@ -418,12 +448,12 @@ rm -f wasm/web/game/data_*.tar.gz.manifest
 ./wasm/pack_assets.sh /absolute/path/to/your/asset-pack
 
 # Invalidate the browser's IndexedDB cache
-# edit `let data_version = 98;` near the top of wasm/web/script.js and increment it
+# edit `let data_version = 153;` near the top of wasm/web/script.js and increment it
 
 python3 wasm/run_server.py 8000
 ```
 
-The loader requests chunks as `data_<tier>.tar.gz.NN?v=<data_version>`. If you repack without bumping `data_version`, browsers may keep serving the old cached archive. If you replace landing-page images or the background video, also update their `?v=` query strings in `wasm/web/index.html` and `wasm/web/script.js`.
+The loader requests chunks as `data_<tier>.tar.gz.NN?v=<data_version>`. If you repack without bumping `data_version`, browsers may keep serving the old cached archive. If you replace landing-page images or the background video, also update their `?v=` query strings in `wasm/web/index.html` and `wasm/web/script.js`. If you change `wasm/web/game/kart_catalog.json`, bump its `?v=` query string as well (currently `?v=3`).
 
 For deployment, copy `wasm/web/game/data_<tier>.tar.gz.NN` and the `.manifest` files. Do **not** copy the extracted `data_low/`, `data_mid/` or `data_high/` directories.
 
@@ -431,11 +461,11 @@ For deployment, copy `wasm/web/game/data_<tier>.tar.gz.NN` and the `.manifest` f
 
 ## Multiplayer
 
-Multiplayer lives in the game's main menu (**Online Multiplayer**), not on the landing page.
+Multiplayer lives in the game's main menu (**Online Multiplayer**), not on the landing page. The top-level menu stays **Singleplayer** and **Online Multiplayer**; **Create** remains inside the online flow, and Lap Trial is a singleplayer mode.
 
-The room screen lets you set your name, create a room (track, quality, laps, seats) or join by 5-character code, ready up, and start the race as host. The Worker pins the track, quality tier, lap count and seed for a room; joining with a different quality tier is rejected.
+The room screen lets you set your name, create a room (track, quality, laps, seats) or join by 5-character code, ready up, and start the race as host. The Worker pins the track, quality tier, lap count and seed for a room; joining with a different quality tier is rejected. The store entitlement check also runs here, so a locked kart cannot enter the race.
 
-A room service is already deployed and its base URL is in `config_example.json`. The Worker source (`worker.js`, `wrangler.toml`) and its protocol notes are kept outside this repository; ask the maintainer for that directory if you need to host your own. Once you have it:
+A room service is already deployed and its base URL is in `config_example.json`. The Worker source (`multiplayer/worker.js`, `multiplayer/wrangler.toml`) and its protocol notes are tracked in this repository. To host your own:
 
 ```bash
 npm install -g wrangler
@@ -445,6 +475,50 @@ wrangler deploy
 ```
 
 Put the resulting base URL into `wasm/web/config.json` as `multiplayer_url`. Free-plan Cloudflare accounts require `new_sqlite_classes = ["RoomDurableObject"]` in the migration.
+
+---
+
+## Solana Store, Identity, and Agents
+
+The Solana pieces are deliberately split: the store and public identity work against devnet and are already used by the game, while the Seeker and Byte adapters are local-only additions that have not been deployed.
+
+### Kart Market and devnet store
+
+| Item | Value |
+| --- | --- |
+| Cluster | `devnet` (`https://api.devnet.solana.com`) |
+| Catalog | `wasm/web/game/kart_catalog.json`, version `3` |
+| Program ID | `3raqQWmXEpBKvjz21QTQQeTspxXHftnLuBg6jZ6GaoVP` |
+| Store PDA | `5EREjkTqqSPykbzWVMrKk73Q7GpGTTS18DWueu4kS3pX` |
+| Treasury PDA | `FyTgbSb6JZNhsaWXRdecUvh7CzhRPoW4teL8EC1jqjVL` |
+
+| Kart | Engine ident | Price | Entitlement PDA |
+| --- | --- | --- | --- |
+| Sonic | `emule` | Free | - |
+| Havoc | `newkart3` | Free | - |
+| Kiki | `newkart4` | 0.005 SOL | `DZ2J3JsASRKhV1SzpoX5k5BLh36Jy6ptggqy6jUTpyAv` |
+| Rabbi | `newkart5` | 0.005 SOL | `4g4CsZNVa6x9UZsYxHkXoUfBfH329vFVsiMVJNJwBiq9` |
+| Nitro | `newkart6` | Free | - |
+| Phantom | `newkart7` | 0.005 SOL | `3NGT6rtpmcanR3kWo6eDDs8pHP6kPRuwhfFPZsnHqFS6` |
+| Foxy | `piratefox` | Free | - |
+
+The store is reachable from inside the game only. `wasm/web/kart-store.html` is an embedded checkout surface, not a landing-page destination; no `/kart-store.html` link is rendered in the game shell. Unlocks are cosmetic: every kart uses the same physics values, so a paid kart never handles better than a free one. The Worker reads the entitlement snapshot before a race and rejects a locked kart (an unpaid Kiki is answered with `403` and "That kart is locked. Unlock it in the kart store first.").
+
+### Privy identity
+
+`wasm/web/privy-auth.js`, `privy-config.js`, `login.html` and `login-callback.html` provide public sign-up/sign-in. The public build relays Neon Auth through the same-origin Vercel function in `wasm/vercel/api/auth.js`, so the browser never receives the Privy app secret. If the relay is unavailable, the game falls back to local accounts. The Neon connection string in `neon-config.js` is a separate, deliberate local exception and must stay gitignored.
+
+### Solana Seeker hook (local only)
+
+`wasm/web/seeker.js` registers Seeker Connect as a Wallet Standard wallet and exposes `globalThis.__solrallySeeker`. The Kart Market has a **Connect Seeker** button; a connected Seeker address is fed into the same entitlement snapshot used by Privy, so the devnet PDA checks work for either identity. Defaults are relay `relay.solanamobile.com` and chain `solana:devnet`; override them with `?seekerRelay=`, `?seekerChain=`, `__SOLRALLY_SEEKER_RELAY` or `__SOLRALLY_SEEKER_CHAIN`. `wasm/web/SEEKER.md` has the full contract.
+
+The native Android path is only a bridge contract: `android/src/main/java/SolrallySeekerBridge.java` and `SuperTuxKartActivity.attachSeekerBridge(WebView)`. It is not built because the Kotlin Seeker SDK needs compileSdk 36, AGP 8.9.1 and Kotlin 2.0. No Seeker file is on the live site.
+
+### Byte Arena adapter (local only)
+
+`byte-arena/server.mjs` is a Node HTTP adapter on `127.0.0.1:8787` that implements the Byte game contract in `byte-arena/BYTE_GAME.md`: one create-or-join call, side-effect-free state reads, four discrete actions (`drive`, `boost`, `draft`, `wait`), a shared `world.id`, and a sticky finish with server-scored position and points. `byte-arena/watch.html` is the spectator page and keeps the Byte `frame-ancestors` header. Run `node byte-arena/test.mjs` for the 32 local checks.
+
+Byte only accepts a public HTTPS origin and an upload token from `/games`, so the manifest still points at localhost and the game has not been uploaded. No entry fees, staking, tokens or entitlements are wired into this adapter. The review in `validation-agent-staking-arena-20261126.html` says **PIVOT, not GO**: build the free, verifiable arena first, then consider escrow. See `byte-arena/README.md` for the exact endpoints and the later upload steps.
 
 ---
 
@@ -469,10 +543,14 @@ The credential is injected at runtime by the gitignored `wasm/web/neon-config.js
 - **Single player:** start a race, drive, finish a lap, check that the timer and leaderboard update.
 - **Two-tab multiplayer:** open two tabs, create a room in one, join with the code in the other, ready up, start, and confirm both show the same track and moving remote karts.
 - **Quality mismatch:** create a room on one tier and join from a browser using another; the join should be rejected with a message.
+- **Kart Market:** open it from inside the game, confirm seven cards, no `/kart-store.html` link in the shell, and that checkout embeds with `credentialless`. An unpaid locked kart is rejected by the Worker.
+- **Byte adapter:** `node byte-arena/test.mjs` runs 32 local checks (create/join, token auth, stale turns, four actions, shared world, sticky finish, results). No network or deploy is used.
+- **Seeker hook:** `node wasm/web/seeker.test.mjs` runs 4 local checks for the bridge and address snapshot. A desktop browser with no Seeker wallet is expected to report "not available".
 - **Asset cache:** change an image, repack, bump `data_version`, reload and confirm the new image appears.
 - **PO files:** `msgfmt --check -o /dev/null data/po/<lang>.po` can be used to validate translations.
+- **Live-vs-local check:** the production page still references `script.js?v=168` and does not load `seeker.js`; the local page references `script.js?v=169`.
 
-There is no automated test suite in the repository yet.
+There is no automated suite for the full game engine yet; the Byte and Seeker checks are standalone Node scripts.
 
 ---
 
@@ -488,12 +566,14 @@ Cross-Origin-Resource-Policy: same-origin
 
 `wasm/vercel.json` contains the header configuration used for Vercel. If you deploy with Vercel from this repository, use `wasm/` as the project root. No deployment command is run by the build scripts.
 
+Game pages keep `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`; `/kart-store.html` is exempt so the embedded checkout iframe can load. The most recent production deploy was `f73e9b8`; the Byte and Seeker commits were not deployed, and the Worker was not redeployed for them. A future Byte upload needs a public HTTPS origin plus a Byte token, and must keep the spectator page's `frame-ancestors https://app.bytearena.fun` header.
+
 Keep these local-only files out of commits (they are gitignored or outside the repo):
 
 - `wasm/web/config.json`
 - `wasm/web/neon-config.js`
 - `wasm/web/game/` build outputs
-- the raw asset pack and the Worker source directory
+- the raw asset pack and any local Worker deployment state (`multiplayer/` source is tracked)
 
 ---
 
@@ -509,13 +589,18 @@ solrally/                          branch: neon
 |   +-- PULL_REQUEST_TEMPLATE.md   pull-request checklist
 +-- .gitignore                     files git must not track
 +-- .vercelignore                  files excluded from a Vercel upload
++-- android/                       tracked Seeker WebView bridge classes
 +-- Brewfile                       macOS dev tools (Homebrew)
++-- byte-arena/                    local Byte agent adapter + game manifest
 +-- CHANGELOG.md                   release notes
 +-- CMakeLists.txt                 top-level build: engine, WASM target, link flags
 +-- INSTALL.md                     upstream build/install notes
++-- kart_reskin_refs/               kart art references and comparison sheets
++-- multiplayer/                   tracked Cloudflare Worker + room protocol
 +-- NETWORKING.md                  upstream networking notes
 +-- README.md                      this file
 +-- sources.cmake                  extra source-file list included by CMake
++-- validation-agent-staking-arena-20261126.html   staking review (PIVOT, not GO)
 +-- data/                          built-in game data ..................... (A)
 +-- src/                           C++ engine source ...................... (B)
 +-- wasm/                          build scripts + static site ............ (C)
@@ -631,9 +716,16 @@ wasm/
 
 (C1) wasm/web/  (served directly)
     index.html                     landing page; loads neon-config.js -> db.js -> script.js
-    script.js                      loader: config, IDB cache, chunk download, launch
+    script.js                      loader: config, IDB cache, chunk download, launch (data_version 153)
     multiplayer.js                 room client: HTTP create/join + WS state relay
-    db.js                          leaderboard/account bridge (Neon HTTP/relay or localStorage)
+    privy-auth.js, privy-config.js Privy browser auth (public values only)
+    privy-login.js, login.html,    sign-in UI and OAuth callback
+    login-callback.html
+    db.js, leaderboard.js          leaderboard/account bridge (Neon HTTP/relay or localStorage)
+    kart-store.html, kart-store.js in-game Kart Market + devnet checkout iframe
+    seeker.js, seeker.test.mjs     Solana Seeker hook + local checks
+    SEEKER.md, AUTH_PLAN.md        integration notes
+    kart-icons/                    seven branded kart icons
     config_example.json            template -> config.json (gitignored)
     config.json                    local config, you create it (gitignored)
     neon-config.js                 local credential, you create it (gitignored)
@@ -668,21 +760,26 @@ wasm/
 
 ```text
 <repo>/android/generate_assets.sh   raw-pack -> data_<tier>/data/ generator
-<repo>/multiplayer/worker.js        Cloudflare Worker + RoomDurableObject
-<repo>/multiplayer/wrangler.toml    Worker config and Durable Object migration
 <repo>/stk-assets/                  raw karts, tracks, music, sfx, textures
 <repo>/cmake_build/                 native build output
 wasm/build/, wasm/prefix/           dependency sources and installed libraries
 ~/emsdk/                            Emscripten SDK
 ```
 
+The Worker source itself is tracked in `multiplayer/`; only your deployment state is outside the repo. The Byte adapter is tracked in `byte-arena/`, but its arena state is in-memory and local.
+
 ---
 
 ## Roadmap
 
+- Add real live staking only after race results are server-verified, escrow is capped and opt-in, a dispute window exists, and the go gates in `validation-agent-staking-arena-20261126.html` are met.
+- Add a peer-to-peer shop for karts and items after the catalog has server-side ownership checks.
+- Onboard more chains beyond Solana devnet for identity and payments.
+- Upload the Byte game to a public HTTPS origin with a Byte token, keeping the spectator frame header.
+- Finish the native Seeker Kotlin path by upgrading the Android toolchain to compileSdk 36, AGP 8.9.1 and Kotlin 2.0.
 - Finish visual fidelity of custom karts and characters by adding real `.spm`/`.b3d` models built with a model exporter.
 - Reduce the size of the high-quality archive and improve first-load time.
-- Add automated smoke tests for the loader and room flow.
+- Add automated smoke tests for the loader, room flow, store checkout and agent arena.
 - Improve touch controls and small-screen layout further.
 - Add an in-game way to change the multiplayer Worker URL.
 
@@ -692,6 +789,11 @@ wasm/build/, wasm/prefix/           dependency sources and installed libraries
 
 - A fresh clone will not run until the WASM engine and data archives are built or copied in.
 - Texture-only reskins cannot change a character's shape; new geometry requires a model exporter.
+- Kart unlocks are cosmetic and use identical stats; there are no new kart/driver meshes.
+- The store is devnet-only. There is no mainnet payment, live staking, P2P shop or multi-chain support yet.
+- The Seeker hook and Byte adapter are local-only; neither is deployed, and desktop browsers will not find a Seeker wallet.
+- Native Android Seeker Connect is a bridge contract only, not a compiled Kotlin flow.
+- Byte agents are scored on a deterministic grid by the local server, not by real physics replays, so results are not verifiable for money.
 - The three quality tiers can contain different track sets. Rooms therefore lock both track and quality.
 - The legacy websocket proxy settings are kept for compatibility but are not needed by the room service.
 - Some upstream online-account screens in the C++ GUI are inert in the web build.
