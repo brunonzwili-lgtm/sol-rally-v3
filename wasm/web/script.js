@@ -407,7 +407,13 @@ function publishKartAccess(map, status, ready) {
   kartAccessState.status = nextStatus;
   kartAccessState.ready = nextReady;
   kartAccessState.blob = blob;
-  globalThis.__solrallyKartAccessVersion = ++kartAccessState.version;
+  // C++ consumes a version change by rebuilding the whole kart ribbon. Once
+  // the game is running that rebuild can land in the middle of a click/key
+  // event and leaves stale DynamicRibbonWidget rows behind. Publish fresh
+  // values for JS callers, but do not ask C++ to rebuild after boot; the
+  // entitlement map was already populated on the first poll.
+  if (!globalThis.__solrallyGameStarted)
+    globalThis.__solrallyKartAccessVersion = ++kartAccessState.version;
   globalThis.__solrallyKartAccessBlob = blob;
   globalThis.__solrallyKartAccessStatus = kartAccessState.status;
   globalThis.__solrallyKartAccessReady = kartAccessState.ready ? 1 : 0;
@@ -553,6 +559,29 @@ async function start_game() {
     callMain(launchArgsFromURL());
     postRun();
     globalThis.__solrallyGameStarted = true;
+    // A restored Privy session can leave the account iframe overlay open from
+    // a previous tab. Close it on launch so the actual game menu is playable.
+    if (typeof globalThis.__solrallyHideAccountOverlay === "function")
+      globalThis.__solrallyHideAccountOverlay();
+    // The C++ GUI receives keyboard input through the canvas. Without an
+    // explicit focus the landing page leaves BODY active and menu/arrow keys
+    // appear dead to the player.
+    canvas.setAttribute("tabindex", "0");
+    const refocus_canvas = () => {
+      const overlay = document.getElementById("account_overlay");
+      if (overlay && overlay.classList.contains("open")) return;
+      canvas.focus({ preventScroll: true });
+    };
+    refocus_canvas();
+    let refocus_attempts = 0;
+    const refocus_interval = setInterval(() => {
+      if (++refocus_attempts > 50 || !globalThis.__solrallyGameStarted)
+      {
+        clearInterval(refocus_interval);
+        return;
+      }
+      if (document.activeElement !== canvas) refocus_canvas();
+    }, 100);
     // A first-time Privy session can already be parked before the game boots
     // (or the inline auth module can finish loading after this module). Keep
     // checking briefly so the required nickname card is never skipped.
@@ -621,6 +650,9 @@ function show_fatal(msg) {
 }
 
 Module["canvas"] = document.getElementById("canvas")
+// Clicking the game should always return keyboard focus to it.
+Module["canvas"].addEventListener("pointerdown", () =>
+  Module["canvas"].focus({ preventScroll: true }));
 
 // Bust stale caches on the wasm binary.
 // An old cached solrally.wasm paired with the current solrally.js
