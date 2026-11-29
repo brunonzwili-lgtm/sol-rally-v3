@@ -383,31 +383,9 @@ void MultiplayerLobby::refreshPreview()
 // ---------------------------------------------------------------------------
 void MultiplayerLobby::refreshKartLocks()
 {
-    if (m_karts == NULL) return;
-
-    NightBridge::refreshKartAccess();
-    std::string blob;
-    const bool changed = NightBridge::pollKartAccess(blob);
-    if (!changed && m_kart_locks_ready) return;
-    m_kart_locks_ready = true;
-
-    const std::string previous =
-        m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER);
-    m_karts->clearItems();
-    for (size_t i = 0; i < m_kart_ids.size(); i++)
-    {
-        const KartProperties* kart =
-            kart_properties_manager->getKart(m_kart_ids[i]);
-        if (kart == NULL) continue;
-        const bool unlocked = NightBridge::isKartUnlocked(kart->getIdent());
-        m_karts->addItem(kart->getName(), kart->getIdent(),
-                         kart->getAbsoluteIconFile(),
-                         unlocked ? 0 : GUIEngine::LOCKED_BADGE,
-                         GUIEngine::IconButtonWidget::ICON_PATH_TYPE_ABSOLUTE);
-    }
-    m_karts->updateItemDisplay();
-    if (!previous.empty() && NightBridge::isKartUnlocked(previous))
-        m_karts->setSelection(previous, PLAYER_ID_GAME_MASTER, false);
+    // Kart lists are unlocked in the UI. The Kart Market still owns cosmetic
+    // ownership and the room relay still validates paid karts for online play;
+    // this screen no longer rebuilds the ribbon with lock badges.
 }   // refreshKartLocks
 
 // ---------------------------------------------------------------------------

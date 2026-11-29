@@ -782,13 +782,8 @@ bool KartSelectionScreen::playerQuit(StateManager::ActivePlayer* player)
 
 void KartSelectionScreen::onUpdate(float delta)
 {
-    // Entitlements are checked in JS against Solana. Rebuild the ribbon only
-    // when a fresh snapshot lands; every kart stays locked until then.
-    NightBridge::refreshKartAccess();
-    std::string kart_access;
-    if (NightBridge::pollKartAccess(kart_access))
-        setKartsFromCurrentGroup();
-
+    // Kart selection is presentation-only now: the Kart Market still owns the
+    // Solana purchase flow, but no entitlement rebuild interrupts input here.
     // Dispatch the onUpdate event to each kart, so they can perform their
     // animation if any
     const int amount = m_kart_widgets.size();
@@ -826,20 +821,8 @@ void KartSelectionScreen::playerConfirm(const int player_id)
     { // Random kart only, do nothing
         return;
     }
-    if (StringUtils::startsWith(selection, ID_LOCKED))
-    {
-        unlock_manager->playLockSound();
-        return;
-    }
-    // Sol Rally sells cosmetics, not stats. Every kart starts locked and only
-    // an on-chain entitlement makes it selectable -- including in network
-    // mode, where STK normally ignores challenge locks.
-    if (!NightBridge::isKartUnlocked(selection))
-    {
-        unlock_manager->playLockSound();
-        return;
-    }
-
+    // Sol Rally sells cosmetics, not stats. All karts are selectable in the
+    // kart screen; ownership is handled by the Kart Market and the room relay.
     if (m_kart_widgets[player_id].getKartInternalName().size() == 0 ||
         m_kart_widgets[player_id].getKartInternalName() == RibbonWidget::NO_ITEM_ID)
     {
@@ -1641,29 +1624,12 @@ void KartSelectionScreen::setKartsFromCurrentGroup()
 
     PtrVector<const KartProperties, REF> karts = getUsableKarts(selected_kart_group);
 
+    // No lock pattern in kart selection. Cosmetic ownership stays in the Kart
+    // Market; every racer can be previewed and driven here.
     for(unsigned int i=0; i<karts.size(); i++)
     {
         const KartProperties* prop = karts.get(i);
-        const bool challenge_locked =
-            !m_multiplayer && !NetworkConfig::get()->isNetworking() &&
-            PlayerManager::getCurrentPlayer()->isLocked(prop->getIdent());
-        if (challenge_locked)
-        {
-            // Keep the racer's real name visible; the lock badge carries the
-            // meaning instead of replacing the name with a generic sentence.
-            w->addItem(prop->getName(),
-                       ID_LOCKED + prop->getIdent(),
-                       prop->getAbsoluteIconFile(), LOCKED_BADGE,
-                       IconButtonWidget::ICON_PATH_TYPE_ABSOLUTE);
-        }
-        else if (!NightBridge::isKartUnlocked(prop->getIdent()))
-        {
-            w->addItem(prop->getName(),
-                       ID_LOCKED + prop->getIdent(),
-                       prop->getAbsoluteIconFile(), LOCKED_BADGE,
-                       IconButtonWidget::ICON_PATH_TYPE_ABSOLUTE);
-        }
-        else if (PlayerManager::getCurrentPlayer()->isFavoriteKart(prop->getIdent()))
+        if (PlayerManager::getCurrentPlayer()->isFavoriteKart(prop->getIdent()))
         {
             w->addItem(prop->getName(),
                        prop->getIdent(),
@@ -1679,14 +1645,12 @@ void KartSelectionScreen::setKartsFromCurrentGroup()
         }
     }
 
-    // Random can still pick a paid kart, so keep its own lock badge while
-    // preserving the familiar label.
     w->addItem(_("Random Kart"),
-               std::string(ID_LOCKED) + RANDOM_KART_ID,
-               "/gui/icons/random_kart.png", LOCKED_BADGE);
+               RANDOM_KART_ID,
+               "/gui/icons/random_kart.png", 0);
 
     w->updateItemDisplay();
-    if (!previous.empty() && NightBridge::isKartUnlocked(previous))
+    if (!previous.empty())
         w->setSelection(previous, PLAYER_ID_GAME_MASTER, false);
 }
 

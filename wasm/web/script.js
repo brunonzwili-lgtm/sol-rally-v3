@@ -9,6 +9,9 @@ let idbfs_mount = null;
 // tarball in IndexedDB under this version, so without a bump a stale copy
 // keeps being reused and asset edits never appear.
 let data_version = 153;
+// The engine binary is versioned separately so an engine rebuild does not
+// invalidate the packed asset cache in IndexedDB.
+let wasm_version = 135;
 
 // Local preview helper: /?track=abyss launches straight into that track.
 // Without the query parameter the game starts normally.
@@ -627,7 +630,7 @@ Module["canvas"] = document.getElementById("canvas")
 // aborts with "No EM_ASM constant found at address ...". Versioning the URL
 // guarantees a matching pair no matter what any CDN or browser cached.
 Module["locateFile"] = (path) =>
-  path.endsWith(".wasm") ? path + "?v=" + data_version : path;
+  path.endsWith(".wasm") ? path + "?v=" + wasm_version : path;
 globalThis.main = main;
 globalThis.sync_idbfs = sync_idbfs;
 globalThis.load_idbfs = load_idbfs;
