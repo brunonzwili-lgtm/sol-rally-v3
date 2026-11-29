@@ -423,8 +423,12 @@ function refreshKartAccess() {
     const privy = globalThis.__solrallyPrivy;
     const signedIn = privy && typeof privy.isSignedIn === "function" &&
       privy.isSignedIn();
+    // Seeker is an alternate wallet source for the same devnet kart PDAs.
+    const seeker = globalThis.__solrallySeeker;
+    const seekerAddress = seeker && typeof seeker.address === "function"
+      ? String(seeker.address() || "") : "";
     const address = signedIn && typeof privy.walletAddress === "function"
-      ? String(privy.walletAddress() || "") : "";
+      ? String(privy.walletAddress() || "") : seekerAddress;
     try {
       const store = await import("/kart-store.js?v=5");
       // Includes the free karts even when signed out, so every kart keeps its
@@ -463,6 +467,9 @@ window.addEventListener("message", (event) => {
   if (data && (data.type === "solrally-karts-changed" ||
                data.type === "solrally-signed-in"))
     refreshKartAccess().catch(() => {});
+});
+window.addEventListener("solrally-seeker-connected", () => {
+  refreshKartAccess().catch(() => {});
 });
 try {
   const kartChannel = new BroadcastChannel("solrally-karts");

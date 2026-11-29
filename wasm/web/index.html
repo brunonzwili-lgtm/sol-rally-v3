@@ -52,7 +52,8 @@ Module.SOLRALLY_DATADIR = '/data';
   }
 </script>
 <script src="/game/solrally.js?v=134"></script>
-    <script src="script.js?v=168" type="module" defer></script>
+    <script src="script.js?v=169" type="module" defer></script>
+    <script src="/seeker.js" type="module" defer></script>
     <script type="module">
       // No landing UI: this only restores a Privy session and installs the
       // bridge used by the in-game Player Account screen.
@@ -249,11 +250,17 @@ Module.SOLRALLY_DATADIR = '/data';
           const privy = globalThis.__solrallyPrivy;
           const signedIn = privy && typeof privy.isSignedIn === 'function' &&
             privy.isSignedIn();
+          // Seeker is an alternate wallet source for the same devnet kart
+          // entitlements; Privy stays in charge when a player is signed in.
+          const seeker = globalThis.__solrallySeeker;
+          const seekerAddr = seeker && typeof seeker.address === 'function'
+            ? String(seeker.address() || '') : '';
           const addr = signedIn && typeof privy.walletAddress === 'function'
-            ? String(privy.walletAddress() || '') : '';
+            ? String(privy.walletAddress() || '') : seekerAddr;
           if (wallet) {
+            const label = seekerAddr && !signedIn ? 'Seeker' : 'Wallet';
             wallet.textContent = addr
-              ? 'Wallet: ' + addr.slice(0, 6) + '…' + addr.slice(-4) + ' · ' +
+              ? label + ': ' + addr.slice(0, 6) + '…' + addr.slice(-4) + ' · ' +
                 String(globalThis.__solrallyKartAccessStatus || '')
               : 'Not signed in · free karts are ready to race';
           }
@@ -976,6 +983,19 @@ Module.SOLRALLY_DATADIR = '/data';
         color: var(--muted);
         font-size: 12px;
       }
+      #kart_market_seeker {
+        flex: 0 0 auto;
+        padding: 7px 13px;
+        border: 1px solid var(--orange);
+        border-radius: 999px;
+        background-color: var(--surface);
+        color: var(--orange);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #kart_market_seeker:hover { background-color: #242424; }
+      #kart_market_seeker:disabled { opacity: 0.6; cursor: default; }
       #kart_market_close {
         flex: 0 0 auto;
         width: 34px;
@@ -1197,6 +1217,7 @@ Module.SOLRALLY_DATADIR = '/data';
             <h2 id="kart_market_title">KART MARKETPLACE</h2>
             <p>Cosmetic unlocks only — every kart has the same speed, acceleration and handling.</p>
           </div>
+          <button id="kart_market_seeker" type="button" title="Connect the wallet on a Solana Seeker device">Connect Seeker</button>
           <button id="kart_market_close" type="button" aria-label="Close kart marketplace">&#10005;</button>
         </div>
         <div id="kart_market_wallet">Checking kart unlocks…</div>

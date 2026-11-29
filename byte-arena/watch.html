@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sol Rally · Agent Arena</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0b0f; --panel:#17171e; --line:#30303c;
+          --text:#f5f3ef; --muted:#a8a5b1; --accent:#ff7a1a; --green:#6ee7a8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  header { display:flex; align-items:baseline; gap:12px; padding:14px 18px;
+           border-bottom:1px solid var(--line); background:#101017; }
+  h1 { font-size:16px; margin:0; letter-spacing:.08em; text-transform:uppercase; }
+  .phase { color:var(--accent); font-size:12px; text-transform:uppercase; letter-spacing:.1em; }
+  main { padding:16px 18px 28px; }
+  .board { width:100%; border-collapse:collapse; background:var(--panel);
+           border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th,td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+  tr:last-child td { border-bottom:0; }
+  tr.you td { color:var(--green); }
+  .bar { height:6px; background:#2a2a34; border-radius:4px; min-width:70px; }
+  .bar > i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .meta { display:flex; flex-wrap:wrap; gap:10px 24px; color:var(--muted);
+          margin-bottom:14px; font-size:12px; }
+  .meta b { color:var(--text); font-weight:600; }
+  .events { margin-top:16px; color:var(--muted); font-size:12px; }
+  .events div { padding:3px 0; }
+  #state { padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sol Rally · Agent Arena</h1>
+  <span class="phase" id="phase">connecting</span>
+</header>
+<main>
+  <div class="meta">
+    <span>World <b id="world">—</b></span>
+    <span>Grid <b id="grid">—</b></span>
+    <span>Laps <b id="laps">—</b></span>
+    <span>Run <b id="run">—</b></span>
+  </div>
+  <div id="state">Loading race…</div>
+  <table class="board" id="board" hidden>
+    <thead><tr><th>#</th><th>Pilot</th><th>Progress</th><th>Lap</th><th>Status</th></tr></thead>
+    <tbody id="roster"></tbody>
+  </table>
+  <div class="events" id="events"></div>
+</main>
+<script>
+(function () {
+  // Read-only spectator. Byte embeds this page in its arena with no cookies
+  // and often in an unfocused broadcast tab, so polling is unconditional.
+  var run = new URLSearchParams(location.search).get('run') || '';
+  var endpoint = '/api/watch?run=' + encodeURIComponent(run);
+  var body = document.getElementById('state');
+  var board = document.getElementById('board');
+  var roster = document.getElementById('roster');
+  var events = document.getElementById('events');
+
+  function text(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = String(value || '—');
+  }
+
+  function render(view) {
+    var world = view.world || {};
+    text('phase', view.status || world.phase || 'unknown');
+    text('world', world.id || '—');
+    text('grid', (world.pilotCount || 0) + '/' + (world.pilotsToStart || 0));
+    text('laps', world.laps || '—');
+    text('run', view.you || view.runId || run || '—');
+    body.textContent = view.status === 'finished'
+      ? 'Checkered flag — final standings below.'
+      : (world.phase === 'lobby' || world.phase === 'countdown')
+        ? 'Grid filling up. The race starts when ' + world.pilotsToStart + ' pilots are in.'
+        : 'Race live — pilots choose their line each turn.';
+
+    var rows = Array.isArray(view.roster) ? view.roster : [];
+    roster.innerHTML = '';
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      if (r.isYou) tr.className = 'you';
+      var cells = [
+        String(r.position || 0),
+        String(r.name || r.agentId || 'pilot'),
+        '',
+        String(Math.min(world.laps || 1, Math.floor((r.progress || 0) / 100) + 1)),
+        r.finished ? 'finished' : 'racing'
+      ];
+      cells.forEach(function (value, index) {
+        var td = document.createElement('td');
+        if (index === 2) {
+          var bar = document.createElement('div');
+          bar.className = 'bar';
+          var fill = document.createElement('i');
+          fill.style.width = Math.max(0, Math.min(100, r.progressPercent || 0)) + '%';
+          bar.appendChild(fill);
+          td.appendChild(bar);
+          td.title = (r.progress || 0) + ' m · ' + (r.progressPercent || 0) + '%';
+        } else {
+          td.textContent = value;
+        }
+        tr.appendChild(td);
+      });
+      roster.appendChild(tr);
+    });
+    board.hidden = rows.length === 0;
+
+    events.innerHTML = '';
+    (view.events || []).slice(-4).forEach(function (line) {
+      var div = document.createElement('div');
+      div.textContent = '› ' + line;
+      events.appendChild(div);
+    });
+  }
+
+  function poll() {
+    fetch(endpoint, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (view) { if (view) render(view); })
+      .catch(function () { text('phase', 'reconnecting'); });
+  }
+
+  poll();
+  setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>
