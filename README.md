@@ -1,8 +1,20 @@
 # Sol Rally
 
-> A themed 3D kart racer that runs in the browser, with real-time rooms, a devnet kart store, and a local agent arena adapter.
+> 🏁 Sol Rally
 
-Sol Rally is a C++/Irrlicht kart racing game cross-compiled to WebAssembly. The landing page, game UI, icons, skins, karts and track art are themed for Sol Rally. The game streams its asset packs into the browser in the background, caches them in IndexedDB, and can run a full race without a game server.
+A 3D multiplayer kart-racing universe built with WebAssembly and Solana, bringing competitive arcade racing, on-chain digital ownership and agent-compatible gameplay together.
+
+Sol Rally is a browser-based 3D kart-racing game that brings the excitement of traditional arcade racing into the Solana ecosystem. Built in C++ with the Irrlicht engine and cross-compiled to WebAssembly, it delivers an immersive racing experience directly in the browser, without requiring players to download a traditional desktop game.
+
+### The Vision
+
+Blockchain gaming doesn't have to feel like interacting with a financial application disguised as a game. Players should be able to discover a game, jump into a race, challenge friends and enjoy the experience without needing to understand blockchain first.
+
+Sol Rally takes a gameplay-first approach: build a racing experience worth playing on its own, then make blockchain functionality a meaningful extension of that experience.
+
+### Our Goal
+
+Build a recognizable 3D racing universe where traditional gaming, blockchain infrastructure and AI-agent interactions converge, with Solana powering the underlying digital gaming economy.
 
 This README describes what is actually in the repository today.
 
@@ -11,6 +23,7 @@ This README describes what is actually in the repository today.
 ## Table of Contents
 
 - [Overview](#overview)
+- [Tech Stack](#tech-stack)
 - [Features](#features)
 - [Current Status](#current-status)
 - [Architecture](#architecture)
@@ -19,6 +32,7 @@ This README describes what is actually in the repository today.
 - [Running Locally](#running-locally)
 - [Building from Source](#building-from-source)
 - [Working with Game Assets](#working-with-game-assets)
+- [Asset Loading and Rendering](#asset-loading-and-rendering)
 - [Multiplayer](#multiplayer)
 - [Solana Store, Identity, and Agents](#solana-store-identity-and-agents)
 - [Leaderboard and Accounts](#leaderboard-and-accounts)
@@ -89,6 +103,28 @@ A raw asset pack (karts, tracks, music, textures) and build outputs are **not** 
 
 ---
 
+## Tech Stack
+
+| Layer | Technology | What it does here | Where it lives |
+| --- | --- | --- | --- |
+| Engine | C++ / Irrlicht-derived engine | Physics, AI, items, laps, tracks, karts, in-game GUI | `src/`, `data/` |
+| Web runtime | Emscripten + WebAssembly (`solrally.wasm`) | Compiles the engine to a browser binary; no native install | `wasm/build.sh`, `wasm/web/game/` |
+| Rendering | WebGL + GLSL shaders | Draws 3D tracks and karts, lighting, particles, night and bloom effects | `src/graphics/`, `data/shaders/` |
+| Site and loader | Vanilla JS modules, HTML, CSS | Landing page, tier picker, cache loader, launch, room and store overlays | `wasm/web/` |
+| Asset delivery | Numbered `.tar.gz` chunks + manifest, IndexedDB cache | Background download, gunzip into Emscripten virtual FS, fast repeat loads | `wasm/pack_assets.sh`, `wasm/web/script.js` |
+| Realtime rooms | Cloudflare Workers + Durable Objects | HTTP create/join, WebSocket roster, state, ready and results relay | `multiplayer/` |
+| Persistence | Neon Postgres over serverless HTTP | Leaderboard, lap records, account state; localStorage fallback | `wasm/web/db.js` |
+| Identity | Privy + same-origin Vercel function | Public sign-up/sign-in without shipping the app secret | `wasm/web/privy-auth.js`, `wasm/vercel/api/auth.js` |
+| On-chain ownership | Solana devnet program + PDAs | Cosmetic kart entitlements checked before a race | `wasm/web/game/kart_catalog.json`, Worker |
+| Wallet hook | Solana Seeker Connect / Wallet Standard | Local-only Seeker address fed into the same entitlement snapshot | `wasm/web/seeker.js` |
+| Agent play | Byte Arena HTTP contract | Local agent-vs-agent adapter, spectator page, deterministic scoring | `byte-arena/` |
+| Hosting | Vercel static site with COOP/COEP/CORP headers | Serves the game with cross-origin isolation; `/kart-store.html` is exempt | `wasm/vercel.json` |
+| Build and test tooling | CMake, bash, Python, Node.js | Build engine, pack tiers, run local server, run adapter checks | `CMakeLists.txt`, `wasm/`, `byte-arena/test.mjs` |
+
+In one line: **C++/Irrlicht → Emscripten/WASM → vanilla JS static site**, with Cloudflare Durable Objects for rooms, Neon for records, Solana devnet PDAs for cosmetic ownership, Privy/Seeker for identity, and a Byte-compatible HTTP adapter for agents.
+
+---
+
 ## Features
 
 ### Implemented
@@ -147,7 +183,7 @@ A raw asset pack (karts, tracks, music, textures) and build outputs are **not** 
             | multiplayer.js (room client)          db.js (leaderboard)     |
             +------------------+--------------------------+-----------------+
                                | HTTPS                    | HTTPS
-  LAYER 3   EXTERNAL SERVICES            deployed separately; source not in this repo
+  LAYER 3   EXTERNAL SERVICES            deployed separately; room source in multiplayer/
             +------------------v---------+  +-------------------------------+
             | Cloudflare Worker          |  | Neon Postgres                 |
             | RoomDurableObject / room   |  | race_results table            |
@@ -157,7 +193,7 @@ A raw asset pack (karts, tracks, music, textures) and build outputs are **not** 
 
 The room service relays player transforms and lap events. It does not own the race simulation; each browser runs its own copy of the game and draws remote karts from the states it receives.
 
-The loader downloads the selected data archive in numbered 20 MB chunks with a manifest, inflates it, and writes the files into Emscripten's virtual filesystem. Nothing is extracted to the web server at runtime.
+The loader downloads the selected data archive in numbered 20 MB chunks with a manifest, inflates it, and writes the files into Emscripten's virtual filesystem. Nothing is extracted to the web server at runtime. See [Asset Loading and Rendering](#asset-loading-and-rendering) for the full path.
 
 ### Page load and asset boot
 
@@ -456,6 +492,67 @@ python3 wasm/run_server.py 8000
 The loader requests chunks as `data_<tier>.tar.gz.NN?v=<data_version>`. If you repack without bumping `data_version`, browsers may keep serving the old cached archive. If you replace landing-page images or the background video, also update their `?v=` query strings in `wasm/web/index.html` and `wasm/web/script.js`. If you change `wasm/web/game/kart_catalog.json`, bump its `?v=` query string as well (currently `?v=3`).
 
 For deployment, copy `wasm/web/game/data_<tier>.tar.gz.NN` and the `.manifest` files. Do **not** copy the extracted `data_low/`, `data_mid/` or `data_high/` directories.
+
+---
+
+## Asset Loading and Rendering
+
+Sol Rally does not ship assets as loose files that the browser requests one by one during a race. Large content is packed per quality tier, streamed once, unpacked into Emscripten's virtual filesystem, and cached in IndexedDB. The C++ engine then opens those files as if they were on a local disk.
+
+### Runtime load path
+
+```
+  [landing page]  pick low / mid / high
+         |
+         v
+  script.js compares IndexedDB /version with data_version (153)
+         |
+         +-- cache hit  --> use cached file tree
+         |
+         +-- cache miss --> fetch data_<tier>.tar.gz.manifest
+                            fetch chunks 00..NN with ?v=data_version
+                            gunzip each chunk
+                            write karts/, tracks/, textures/, music/, sfx/ into virtual FS
+                            store tree + /version in IndexedDB
+         |
+         v
+  solrally.js instantiates solrally.wasm -> C++ main() -> menus -> race
+```
+
+| Stage | Code | Result |
+| --- | --- | --- |
+| Tier choice | `wasm/web/index.html`, `wasm/web/script.js` | Player picks the 256 / 512 / 1024 px pack |
+| Cache check | `script.js` (`data_version`) | Skip download when IndexedDB already matches |
+| Chunk fetch | `script.js` (`data_<tier>.tar.gz.NN?v=153`) | Progress bar while streaming ~20 MB chunks |
+| Unpack | `script.js` + Emscripten FS | Files become visible to C++ at `data/` paths |
+| Cache write | IndexedDB | Repeat loads start without a network content fetch |
+| Launch | `solrally.js` + `solrally.wasm` | Engine boots against the virtual filesystem |
+
+### Rendering path
+
+```
+  .spm / .b3d meshes + PNG/JPG textures   (virtual FS)
+                    |
+                    v
+  Irrlicht-derived C++ renderer  -> WebGL draw calls
+                    |
+                    +-- GLSL shaders in data/shaders/ (night, bloom, particles, sky)
+                    +-- GUI screens from data/gui/*.stkgui + skins in data/skins/
+                    +-- remote karts from multiplayer.js state messages
+                    v
+  composited frame in the browser canvas
+```
+
+The renderer uploads textures from the virtual filesystem to the GPU and builds each scene from `track.xml`, `kart.xml` and their referenced models. Every player renders locally; the multiplayer Worker only sends kart transforms, laps and results, so remote karts are drawn from state messages rather than streamed geometry or video.
+
+### Why this design
+
+- **One download, many races.** A tier is fetched once and reused from IndexedDB until `data_version` changes.
+- **Same content for everyone in a room.** Rooms pin both track and quality tier, preventing a guest from joining a race whose assets their browser never loaded.
+- **No runtime extraction on the server.** The host serves static archives; the browser inflates them.
+- **Cache correctness is explicit.** Editing art requires repacking, bumping `data_version`, and bumping the `?v=` string on landing-page images or `kart_catalog.json`.
+
+See [Working with Game Assets](#working-with-game-assets) for the pack layout and [Build and asset pipeline](#build-and-asset-pipeline) for how archives are produced.
 
 ---
 
