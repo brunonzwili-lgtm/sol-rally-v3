@@ -2,7 +2,7 @@
 import {
   cfg, configured, getClient, existingUser, adoptUser,
   startOAuth, ensureWallets, signOutPrivy, setUiStatus
-} from '/privy-auth.js?v=18';
+} from '/privy-auth.js?v=19';
 
 const $ = function (id) { return document.getElementById(id); };
 // When embedded in the game, the back/continue links close the overlay

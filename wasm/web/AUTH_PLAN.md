@@ -6,13 +6,15 @@ App ID is set; all sign-in UI lives on `/login.html`.
 ## Current state
 
 - `wasm/web/db.js` — Neon Auth (old Supabase-compatible) for email/password sign-up/sign-in, plus a `localStorage` fallback (`solrally_accounts`, `solrally_session`) so the game works offline. No social login: `GET /authorize?provider=google` on the current Neon Auth URL returns **404**.
-- `wasm/web/auth.js` — bundled Supabase client (~751 KB). OAuth support exists in theory but isn't wired up.
 - No `package.json`; everything is vendored/plain scripts.
 - Leaderboard accounts are just strings (`account`), so identity mapping is simple but must avoid orphaned scores.
+- The old bundled Supabase client (`wasm/web/auth.js`) was unreferenced and carried Solana wallet plumbing, so it was removed. Privy is the sole identity provider now.
 
 ## Goal
 
-Social login **and** embedded wallets. Chain not decided yet; multiple wallets per user is acceptable. Keep the local fallback working.
+Social login **and** embedded wallets. The chain decision is settled: **Arc**
+(EVM, USDC-native) for staking, with Privy's Ethereum embedded wallet signing
+Arc transactions. Keep the local fallback working.
 
 ## Options
 
@@ -32,19 +34,18 @@ Social login **and** embedded wallets. Chain not decided yet; multiple wallets p
 
 ## Implementation sketch (A)
 
-1. **Privy dashboard** — create app, set allowed origins for `localhost:8000`, pick login methods and chains (start minimal: Solana + EVM).
+1. **Privy dashboard** — create app, set allowed origins for `localhost:8000`, pick login methods, enable the Ethereum embedded wallet and add **Arc Testnet (`5042002`)** (and Arc mainnet (`5042`) when ready) under Networks.
 2. **Vendor SDK** — no `package.json`, so either ship a browser bundle or call the REST API; avoid adding a build toolchain.
 3. **Identity mapping** — map `Privy user id → leaderboard account` in `db.js`; preserve existing local accounts (link by email/nickname or keep a legacy path) so scores aren't orphaned.
 4. **Sign-in UI** — add Privy social buttons; keep the local fallback path intact.
-5. **Wallets** — create wallets lazily per chosen `chainType`; support additional wallets per user; expose addresses in `globalThis.__solrallyWallet` equivalent.
-6. **Verify** — host-only browser test: sign in, wallet created, score posted, logout/login returns same account.
+5. **Wallets** — create the Ethereum embedded wallet lazily and expose the EIP-1193 provider so `arc-stakes.js` can approve and stake USDC on Arc.
+6. **Verify** — host-only browser test: sign in, wallet created, score posted, logout/login returns same account, and a staked-room transaction signs on Arc.
 
 ## Open decisions (need your call)
 
-- Direction: A, B, or C?
 - Which social providers first (Google only is the smallest start)?
-- Which chain(s) to enable for wallets first (Solana, Base/EVM, or both)?
 - Migrate existing local accounts, or start fresh?
+- Enable Arc mainnet in Privy now, or only after Arc testnet staking is verified?
 
 ## Risks / notes
 
@@ -56,8 +57,10 @@ Social login **and** embedded wallets. Chain not decided yet; multiple wallets p
 
 | File | Purpose |
 |---|---|
-| `privy-config.js` | App ID / client ID + enabled providers, OTP methods, and wallet chains. |
-| `privy-auth.js` | Vanilla ES module: boots the core SDK, restores sessions, handles OAuth/OTP, creates wallets, and installs `globalThis.__solrallyPrivy` for the game bridge. |
+| `privy-config.js` | App ID / client ID + enabled providers, OTP methods, and the Ethereum-only `walletChains`. |
+| `privy-auth.js` | Vanilla ES module: boots the core SDK, restores sessions, handles OAuth/OTP, creates the Ethereum wallet, exposes `getEthereumProvider()` and installs `globalThis.__solrallyPrivy` for the game bridge. |
+| `arc-config.js` | Arc network selection (testnet/mainnet), USDC address and the deployed `SolRallyStakes` address. |
+| `arc-stakes.js` | Builds USDC `approve` + `joinStaked` calldata and asks the Privy wallet to sign on Arc. |
 | `index.html` | No sign-in UI on the landing page. Silently imports `privy-auth.js` to restore a session; the Player Account screen inside the game owns the UI. |
 | `login-callback.html` | OAuth return page; completes `loginWithCode(code, state, provider)` then returns to `/index.html#signed-in`. |
 | `login.html` / `privy-login.js` | Standalone fallback screen kept for direct use; not linked from the game. The in-game screen is the primary UI. |
@@ -92,7 +95,9 @@ temporary verification row was deleted afterwards.
 - [x] **Google** enabled in the Privy dashboard (a valid OAuth URL was generated).
 - [ ] Enable **Apple**, **X (Twitter)**, **Discord**, **email OTP**, **SMS OTP**
       in the dashboard to match `providers` / `otpMethods` in `privy-config.js`.
-- [ ] Enable **Solana + Ethereum** embedded wallets.
+- [ ] Enable **Ethereum** embedded wallets (`walletChains: ['ethereum']`).
+- [ ] Add **Arc Testnet (`5042002`)** under Networks so the embedded wallet can
+      sign USDC staking transactions; add **Arc (`5042`)** before mainnet.
 - [ ] Add `http://localhost:8000/login-callback.html` as an allowed redirect
       URI and `http://localhost:8000` as an allowed origin.
 
@@ -226,9 +231,9 @@ other than this local session, rotate it in the Privy dashboard.
 - Sign-out also posts `solrally-signed-out` to the game window, which clears its
   own session/flag. The overlay stays open so the player can set a nickname
   immediately after signing out.
-- Cache versions: `script.js?v=155` (`data_version=148`,
-  `multiplayer.js?v=105`), `privy-auth.js?v=15`, `privy-login.js?v=12`,
-  `db.js?v=109`, `solrally.js?v=127`.
+- Cache versions: `script.js?v=172` (`data_version=154`,
+  `multiplayer.js?v=115`), `privy-auth.js?v=19`, `privy-login.js?v=13`,
+  `privy-config.js?v=1`, `db.js?v=110`, `solrally.js?v=137`.
 - First-time social sign-in: `adoptUser()` checks `api.isKnownPrivyUser()`.
   New Privy identities get a suggested `[SR-XXXXXX] email-name` nickname parked
   in localStorage; the game shows it as a placeholder in a small modal over the

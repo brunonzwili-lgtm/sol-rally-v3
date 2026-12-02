@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Kart store — Sol Rally</title>
     <script src="/neon-config.js"></script>
-    <script src="/privy-config.js"></script>
-    <script src="/db.js?v=109"></script>
+    <script src="/privy-config.js?v=1"></script>
+    <script src="/db.js?v=110"></script>
     <style>
       :root {
         --orange: #ff7a1a;
@@ -179,76 +179,30 @@
     </script>
     <div id="card">
       <h1>SOL RALLY</h1>
-      <h2>Devnet kart store</h2>
+      <h2>Kart garage</h2>
 
       <p class="note">
-        <strong>Cosmetic unlocks only.</strong> Sonic, Havoc, Nitro and Foxy are
-        free. Kiki, Rabbi and Phantom unlock with devnet SOL. Every kart has the
-        same speed, acceleration and handling.
+        <strong>Cosmetic skins only.</strong> Every kart is available from the
+        in-game Choose Kart screen. All karts share the same speed, acceleration
+        and handling.
       </p>
 
-      <div class="account-row">
-        <button id="privy_google" class="btn primary">Sign in with Google</button>
-        <button id="privy_wallets" class="btn" hidden>Create Solana wallet</button>
-        <button id="privy_signout" class="btn" hidden>Sign out</button>
-      </div>
-
       <div class="meta">
-        <span>Cluster: <b id="store_cluster">devnet</b></span>
-        <span>Wallet: <b id="store_wallet">No wallet</b></span>
+        <span>Mode: <b id="store_cluster">Cosmetic</b></span>
+        <span>Garage: <b id="store_wallet">All karts</b></span>
       </div>
 
       <div id="karts"><p class="empty">Loading catalog…</p></div>
 
-      <p id="privy_status">Loading Privy…</p>
       <p id="store_status">Loading catalog…</p>
       <a class="link" href="/">Back to game →</a>
     </div>
 
     <script type="module">
-      import { init } from '/privy-auth.js?v=18';
-      import { boot } from '/kart-store.js?v=5';
-
-      // The shared auth module wires #privy_google as a full-page redirect.
-      // On this page it must stay open so the catalog can refresh in place.
-      document.addEventListener('click', function (event) {
-        if (!event.target.closest || !event.target.closest('#privy_google')) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        const popup = window.open('', 'solrally-privy-oauth');
-        if (!popup) {
-          const status = document.getElementById('store_status');
-          if (status) status.textContent = 'Allow popups to sign in here.';
-          return;
-        }
-        globalThis.__solrallyPrivy.startOAuth('google', popup).catch(function (err) {
-          const status = document.getElementById('store_status');
-          if (status) status.textContent = 'Sign-in failed: ' + (err && err.message ? err.message : err);
-        });
-      }, true);
-
-      const refresh = () => globalThis.__solrallyKartStore &&
-        globalThis.__solrallyKartStore.refresh();
-      async function restore() {
-        await init('store');
-        await boot();
-        await refresh();
-      }
-
-      window.addEventListener('storage', function (event) {
-        if (!event.key || event.key.indexOf('privy') === 0 ||
-            event.key.indexOf('solrally') === 0) restore();
-      });
-      window.addEventListener('message', function (event) {
-        if (event.data && event.data.type === 'solrally-signed-in') restore();
-      });
-      try {
-        const channel = new BroadcastChannel('solrally-auth');
-        channel.onmessage = restore;
-      } catch (_) {}
+      import { boot } from '/kart-store.js?v=7';
 
       (async function () {
-        await restore();
+        await boot();
         const wanted = new URLSearchParams(location.search).get('kart');
         if (wanted) {
           const cards = document.querySelectorAll('#karts .kart-card');
@@ -258,10 +212,6 @@
             if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
             break;
           }
-        }
-        for (const id of ['privy_google', 'privy_wallets', 'privy_signout']) {
-          const button = document.getElementById(id);
-          if (button) button.addEventListener('click', () => setTimeout(refresh, 1800));
         }
       })();
     </script>

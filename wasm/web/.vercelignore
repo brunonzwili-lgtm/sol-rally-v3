@@ -1,0 +1,12 @@
+.vercel
+.env*
+.DS_Store
+**/._*
+-w
+AUTH_PLAN.md
+game/data_low/
+game/data_mid/
+game/data_high/
+game/unpack_test/
+game/dev_assets.json
+game/supertuxkart.*

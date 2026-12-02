@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<stkgui>
+    <!-- One in-game screen for the whole online flow. Sub-views are shown and
+         hidden by MultiplayerLobby; there is only one main-menu entry. -->
+    <div id="view_landing" x="1%" y="0" width="98%" height="100%" layout="vertical-row">
+        <header width="90%" height="9%" align="center" text_align="center"
+                text="Online Multiplayer"/>
+        <spacer width="100%" height="7%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="25%" height="100%" text_align="right" text="Room code"/>
+            <spacer width="2%" height="1"/>
+            <textbox id="code" height="fit" proportion="1"
+                     placeholder="Room code"/>
+            <spacer width="2%" height="1"/>
+            <button id="join_code" width="fit" text="Join by code"/>
+        </div>
+        <spacer width="100%" height="2%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <label width="25%" height="100%" text_align="right" text="Your entry"/>
+            <spacer width="2%" height="1"/>
+            <spinner id="entry" style="input" width="38%" height="fit" align="center"
+                     wrap_around="true"/>
+            <spacer width="2%" height="1"/>
+            <label width="33%" height="100%" text_align="left"
+                   text="Staked seats need an Arc USDC wallet."/>
+        </div>
+        <spacer width="100%" height="4%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <icon-button id="create_room" width="30%" height="fit" icon="gui/icons/mp_create_room.png"
+                         text="Create Room"/>
+            <spacer width="4%" height="1"/>
+            <icon-button id="browse_rooms" width="30%" height="fit" icon="gui/icons/mp_browse_rooms.png"
+                         text="Browse Active Rooms"/>
+            <spacer width="4%" height="1"/>
+            <icon-button id="quick_join" width="30%" height="fit" icon="gui/icons/mp_quick_jump.png"
+                         text="Quick Jump"/>
+        </div>
+        <spacer width="100%" proportion="1"/>
+    </div>
+
+    <!-- Active Rooms: real rooms only. The room list sits in its own left
+         panel; selecting a room exposes its details as cards on the right. -->
+    <div id="view_browse" x="1%" y="0" width="98%" height="100%" layout="vertical-row">
+        <header width="90%" height="8%" align="center" text_align="center"
+                text="ACTIVE ROOMS"/>
+        <label id="browse_status" width="90%" height="fit" align="center" text_align="center"
+               text="Loading open rooms..."/>
+        <spacer width="100%" height="2%"/>
+
+        <div width="96%" height="82%" layout="horizontal-row" align="center">
+            <createpanel width="54%" height="100%" layout="vertical-row" padding="8">
+                <list id="rooms" width="100%" height="100%" style="roomcards" alternate_bg="false"/>
+            </createpanel>
+            <spacer width="4%" height="1"/>
+
+            <div width="42%" height="100%" layout="vertical-row" align="center">
+                <createpanel style="input" width="100%" height="76%" layout="vertical-row"
+                             padding="10" align="center">
+                    <icon-button id="empty_state_icon" width="100%" height="48%" align="center"
+                                 icon="gui/icons/empty_rooms.png" text=""/>
+                    <label id="browse_empty_title" font="emphasis" width="100%" height="fit"
+                           align="center" text_align="center" text="No open rooms"/>
+                    <label id="browse_detail" width="100%" height="100%" align="center"
+                           text_align="center" text="Select a room to see its host, track and seats."/>
+                </createpanel>
+                <spacer width="100%" height="3%"/>
+                <button id="browse_join" style="primary" font="emphasis" width="100%" height="14%"
+                        text="Join Selected Room"/>
+            </div>
+        </div>
+        <spacer width="100%" proportion="1"/>
+    </div>
+
+    <!-- Create Room: bold slanted labels, dark rounded fields and selectors,
+         and larger curved primary actions. -->
+    <div id="view_create" x="1%" y="0" width="98%" height="100%"
+         layout="vertical-row">
+        <header width="84%" height="8%" align="center" text_align="center"
+                text="CREATE ROOM"/>
+        <spacer width="100%" height="4%"/>
+
+        <createpanel width="92%" height="68%" align="center"
+                     layout="vertical-row" padding="8">
+            <div width="100%" height="fit" layout="horizontal-row" align="center">
+                <label font="emphasis" width="20%" height="100%" text_align="right"
+                       text="Room name"/>
+                <spacer width="2%" height="1"/>
+                <createpanel style="input" height="fit" proportion="1"
+                             layout="vertical-row" padding="2">
+                    <textbox id="room_name" width="100%" height="fit" border="false"
+                             placeholder="Enter room name" max_length="32"/>
+                </createpanel>
+                <spacer width="3%" height="1"/>
+                <checkbox id="is_public" width="fit" text="Public room"/>
+            </div>
+            <spacer width="100%" height="3%"/>
+
+            <div width="100%" height="fit" layout="horizontal-row" align="center">
+                <label font="emphasis" width="20%" height="100%" text_align="right"
+                       text="Track"/>
+                <spacer width="2%" height="1"/>
+                <spinner id="track" style="input" height="fit" proportion="1" align="center"
+                         wrap_around="true"/>
+                <spacer width="3%" height="1"/>
+                <label font="emphasis" width="12%" height="100%" text_align="right"
+                       text="Laps"/>
+                <spacer width="2%" height="1"/>
+                <spinner id="laps" style="input" width="18%" height="fit" min_value="1"
+                         max_value="9" align="center"/>
+            </div>
+            <spacer width="100%" height="1%"/>
+
+            <div width="100%" height="fit" layout="horizontal-row" align="center">
+                <label font="emphasis" width="20%" height="100%" text_align="right"
+                       text="Texture pack"/>
+                <spacer width="2%" height="1"/>
+                <spinner id="quality" style="input" height="fit" proportion="1" align="center"
+                         wrap_around="true"/>
+                <spacer width="3%" height="1"/>
+                <label font="emphasis" width="12%" height="100%" text_align="right"
+                       text="Seats"/>
+                <spacer width="2%" height="1"/>
+                <spinner id="seats" style="input" width="18%" height="fit" align="center"
+                         wrap_around="true"/>
+            </div>
+            <spacer width="100%" height="1%"/>
+
+            <div width="100%" height="fit" layout="horizontal-row" align="center">
+                <label font="emphasis" width="12%" height="100%" text_align="right"
+                       text="Mode"/>
+                <spacer width="1%" height="1"/>
+                <spinner id="mode" style="input" width="20%" height="fit" align="center"
+                         wrap_around="true"/>
+                <spacer width="2%" height="1"/>
+                <label font="emphasis" width="12%" height="100%" text_align="right"
+                       text="Time"/>
+                <spacer width="1%" height="1"/>
+                <spinner id="time_target" style="input" width="18%" height="fit" align="center"
+                         wrap_around="true"/>
+                <spacer width="2%" height="1"/>
+                <label font="emphasis" width="11%" height="100%" text_align="right"
+                       text="Stake"/>
+                <spacer width="1%" height="1"/>
+                <spinner id="stake" style="input" width="20%" height="fit" align="center"
+                         wrap_around="true"/>
+            </div>
+            <spacer width="100%" height="1%"/>
+
+            <div width="100%" height="fit" layout="horizontal-row" align="center">
+                <checkbox id="auto_start" width="fit" text="Auto-start when full and ready"/>
+            </div>
+            <spacer width="100%" height="2%"/>
+
+            <icon-button id="track_preview" width="240" height="240" align="center"
+                         icon_outline="true" text=""/>
+        </createpanel>
+        <spacer proportion="1" width="25"/>
+        <label id="create_status" width="84%" height="fit" align="center" text_align="center"
+               text=""/>
+        <spacer width="100%" height="1%"/>
+
+        <div width="94%" height="9%" layout="horizontal-row" align="center">
+            <button id="create_go" style="primary" font="emphasis" width="36%" height="100%"
+                    text="Create Room"/>
+            <spacer width="4%" height="1"/>
+            <button id="create_back" style="secondary" font="emphasis" width="26%" height="100%"
+                    text="Back"/>
+        </div>
+        <spacer width="100%" height="2%"/>
+    </div>
+
+    <div id="view_kart" x="1%" y="0" width="98%" height="100%" layout="vertical-row">
+        <header width="90%" height="9%" align="center" text_align="center"
+                text="Choose a Kart"/>
+        <label id="kart_status" width="100%" height="fit" align="center" text_align="center"
+               text="Pick the kart you will race with."/>
+        <ribbon_grid id="karts" square_items="true" width="100%" height="65%"
+                     align="center" max_rows="3" child_width="90" child_height="90"/>
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <button id="kart_confirm" width="fit" text="Confirm kart"/>
+            <spacer width="2%" height="1"/>
+            <button id="kart_back" width="fit" text="Back"/>
+        </div>
+    </div>
+
+    <div id="view_lobby" x="1%" y="0" width="98%" height="100%" layout="vertical-row">
+        <header id="room_title" width="90%" height="8%" align="center" text_align="center"
+                text="Room"/>
+        <label id="room_status" width="100%" height="fit" align="center" text_align="center"
+               text="Connecting..."/>
+        <label id="countdown" width="100%" height="fit" align="center" text_align="center"
+               text=""/>
+
+        <div width="100%" height="24%" layout="horizontal-row" align="center">
+            <icon-button id="lobby_track_preview" width="34%" height="100%" text=""/>
+            <spacer width="3%" height="1"/>
+            <div width="60%" height="100%" layout="vertical-row">
+                <label id="room_code" width="100%" height="fit" text_align="center"
+                       text="Room code: ----"/>
+                <label id="track_info" width="100%" height="fit" text_align="center"
+                       text="Track: -"/>
+                <div width="100%" height="fit" layout="horizontal-row" align="center">
+                    <button id="copy_code" width="fit" text="Copy code"/>
+                    <spacer width="2%" height="1"/>
+                    <button id="share_link" width="fit" text="Share link"/>
+                    <spacer width="2%" height="1"/>
+                    <button id="change_track" width="fit" text="Host: Track"/>
+                </div>
+            </div>
+        </div>
+        <spacer width="100%" height="1%"/>
+
+        <list id="roster" x="0" y="0" width="100%" height="52%" alternate_bg="true"/>
+        <spacer width="100%" height="1%"/>
+
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <button id="ready" width="fit" text="Ready"/>
+            <spacer width="2%" height="1"/>
+            <button id="start" width="fit" text="Host: Start"/>
+            <spacer width="2%" height="1"/>
+            <button id="rematch" width="fit" text="Rematch"/>
+            <spacer width="2%" height="1"/>
+            <button id="close_room" width="fit" text="Host: Close"/>
+            <spacer width="2%" height="1"/>
+            <button id="leave_room" width="fit" text="Leave"/>
+        </div>
+    </div>
+
+    <div id="view_results" x="1%" y="0" width="98%" height="100%" layout="vertical-row">
+        <header width="90%" height="9%" align="center" text_align="center"
+                text="Race Results"/>
+        <list id="result_list" x="0" y="0" width="100%" height="65%" alternate_bg="true"/>
+        <div width="100%" height="fit" layout="horizontal-row" align="center">
+            <button id="results_rematch" width="fit" text="Host: Rematch"/>
+            <spacer width="2%" height="1"/>
+            <button id="results_lobby" width="fit" text="Back to lobby"/>
+            <spacer width="2%" height="1"/>
+            <button id="results_landing" width="fit" text="Multiplayer home"/>
+        </div>
+    </div>
+
+    <icon-button id="back" x="1%" y="0" height="8%" icon="gui/icons/back.png"/>
+</stkgui>

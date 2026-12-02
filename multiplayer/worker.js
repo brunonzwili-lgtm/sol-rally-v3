@@ -30,25 +30,13 @@ const PHASE = {
 
 const JOINABLE = [PHASE.CREATED, PHASE.WAITING, PHASE.FULL];
 
-// Cosmetic kart unlocks. Only Kiki (newkart4), Rabbi (newkart5) and Phantom
-// (newkart7) are paid; the other four Sol Rally karts are free. Keys are the
-// in-game folder idents the C++ client sends. Values are existing devnet PDAs.
-const SOLANA_RPC = 'https://api.devnet.solana.com';
-const KART_PROGRAM = '3raqQWmXEpBKvjz21QTQQeTspxXHftnLuBg6jZ6GaoVP';
-const KART_STORE = '5EREjkTqqSPykbzWVMrKk73Q7GpGTTS18DWueu4kS3pX';
-const FREE_KARTS = new Set(['emule', 'newkart3', 'newkart6', 'piratefox']);
-const KART_PDAS = {
-  newkart4: 'DZ2J3JsASRKhV1SzpoX5k5BLh36Jy6ptggqy6jUTpyAv', // Kiki, on-chain id 3
-  kiki: 'DZ2J3JsASRKhV1SzpoX5k5BLh36Jy6ptggqy6jUTpyAv',
-  newkart5: '4g4CsZNVa6x9UZsYxHkXoUfBfH329vFVsiMVJNJwBiq9', // Rabbi, on-chain id 1
-  rabbi: '4g4CsZNVa6x9UZsYxHkXoUfBfH329vFVsiMVJNJwBiq9',
-  newkart7: '3NGT6rtpmcanR3kWo6eDDs8pHP6kPRuwhfFPZsnHqFS6', // Phantom, on-chain id 4
-  phantom: '3NGT6rtpmcanR3kWo6eDDs8pHP6kPRuwhfFPZsnHqFS6',
-};
-const ENTITLEMENT_DATA_SIZE = 120;
-const ENTITLEMENT_CACHE_MS = 60 * 1000;
-const ENTITLEMENT_RETRY_MS = 5 * 1000;
-const entitlementCache = new Map();
+const ROOM_MODES = new Set(['race', 'lap_trial']);
+const MAX_STAKE_USDC = 100;
+const USDC_DECIMALS = 6;
+const PAYOUT_BPS = [5000, 3000, 2000]; // 1st / 2nd / 3rd
+
+// Karts are cosmetic and every kart is selectable. The room server only
+// validates that a kart ident is present, never that it was purchased.
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -66,57 +54,6 @@ function cleanString(value, max = 32) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-function validAddress(value) {
-  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value || '');
-}
-
-// One cached RPC result per wallet/kart pair. A failed lookup is cached only
-// briefly so a transient Solana outage does not lock a paid player out for a
-// full minute.
-async function hasEntitlement(env, wallet, kart) {
-  const ident = String(kart || '').toLowerCase();
-  if (FREE_KARTS.has(ident)) return true;
-  if (!validAddress(wallet) || !KART_PDAS[ident]) return false;
-  const key = wallet + ':' + ident;
-  const cached = entitlementCache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.value;
-
-  let value = false;
-  let ttl = ENTITLEMENT_RETRY_MS;
-  try {
-    const rpc = String((env && env.SOLANA_RPC) || SOLANA_RPC);
-    const response = await fetch(rpc, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'getProgramAccounts',
-        params: [KART_PROGRAM, {
-          encoding: 'base64',
-          filters: [
-            { dataSize: ENTITLEMENT_DATA_SIZE },
-            { memcmp: { offset: 8, bytes: wallet } },
-            { memcmp: { offset: 40, bytes: KART_STORE } },
-            { memcmp: { offset: 72, bytes: KART_PDAS[ident] } },
-          ],
-        }],
-      }),
-    });
-    if (!response.ok) throw new Error('RPC ' + response.status);
-    const data = await response.json();
-    if (data && data.error) throw new Error(data.error.message || 'RPC error');
-    value = Array.isArray(data.result) && data.result.length > 0;
-    // Cache a paid entitlement for a minute, but re-check a negative result
-    // quickly so a fresh purchase is usable right away.
-    ttl = value ? ENTITLEMENT_CACHE_MS : ENTITLEMENT_RETRY_MS;
-  } catch (_) {
-    value = false;
-  }
-  entitlementCache.set(key, { value, expires: Date.now() + ttl });
-  return value;
-}
-
 function safeTrack(value) {
   const track = cleanString(value, 64);
   // Track id used by the game; keep it to a safe identifier. The game itself
@@ -124,8 +61,68 @@ function safeTrack(value) {
   return /^[a-z0-9_-]{1,64}$/i.test(track) ? track : 'any';
 }
 
+function clampInt(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+function validEvmAddress(value) {
+  return /^0x[0-9a-fA-F]{40}$/.test(String(value || ''));
+}
+
 function phaseFor(count, max) {
   return count >= max ? PHASE.FULL : PHASE.WAITING;
+}
+
+function payoutPlan(stake, stakedPlayers, results) {
+  if (!stake || !stakedPlayers.length) return null;
+  const pot = stake * stakedPlayers.length;
+  const byId = new Map(stakedPlayers.map((p) => [p.id, p]));
+  const winners = results
+    .filter((r) => byId.has(r.id))
+    .slice(0, 3)
+    .map((r) => {
+      const p = byId.get(r.id);
+      return {
+        id: p.id,
+        name: p.name,
+        wallet: p.wallet,
+        entry: 'staked',
+      };
+    });
+  if (!winners.length) return { pot, winners: [], refunded: true };
+  if (winners.length !== 3) {
+    // The escrow settles exactly three staked places. Fewer finishers means
+    // the room cannot settle automatically and should be cancelled/refunded.
+    return { pot, stake, winners: [], incomplete: true };
+  }
+  const first = Math.floor((pot * PAYOUT_BPS[0]) / 10000);
+  const second = Math.floor((pot * PAYOUT_BPS[1]) / 10000);
+  return {
+    pot,
+    stake,
+    unallocated: 0,
+    winners: winners.map((w, i) => ({
+      ...w,
+      amount: i === 0 ? first : (i === 1 ? second : pot - first - second),
+    })),
+  };
+}
+
+function sortResults(mode, results) {
+  const list = Array.isArray(results) ? results.slice() : [];
+  if (mode === 'lap_trial') {
+    list.sort((a, b) =>
+      (Number(b.laps) || 0) - (Number(a.laps) || 0) ||
+      (Number(b.progress) || 0) - (Number(a.progress) || 0) ||
+      (Number(a.time) || 0) - (Number(b.time) || 0) ||
+      (Number(a.id) || 0) - (Number(b.id) || 0));
+  } else {
+    list.sort((a, b) =>
+      (Number(a.time) || 0) - (Number(b.time) || 0) ||
+      (Number(a.id) || 0) - (Number(b.id) || 0));
+  }
+  return list;
 }
 
 export default {
@@ -149,6 +146,12 @@ export default {
       const maxPlayers = ALLOWED_CAPACITIES.includes(Number(body.maxPlayers))
         ? Number(body.maxPlayers)
         : 4;
+      const mode = ROOM_MODES.has(body.mode) ? body.mode : 'race';
+      const stakeUsdc = body.stakeUsdc == null
+        ? 0 : clampInt(body.stakeUsdc, 0, MAX_STAKE_USDC, 0);
+      const stake = stakeUsdc * (10 ** USDC_DECIMALS);
+      const timeTarget = mode === 'lap_trial'
+        ? clampInt(body.timeTarget, 60, 900, 180) : 0;
       const config = {
         name: cleanString(body.name || body.host) || 'Room',
         host: cleanString(body.host || body.name) || 'HOST',
@@ -159,14 +162,19 @@ export default {
         laps: Math.min(9, Math.max(1, Number(body.laps) || 3)),
         autoStart: body.autoStart === true,
         hostKart: cleanString(body.kart, 64),
+        hostEntry: body.entry === 'free' || !stake ? 'free' : 'staked',
         identity: cleanString(body.identity, 64),
+        mode,
+        timeTarget,
+        stake,
+        stakeUsdc,
         seed: Math.floor(Math.random() * 0xffffffff),
         created: Date.now(),
       };
-
-      const wallet = cleanString(body.wallet, 64);
-      if (!(await hasEntitlement(env, wallet, config.hostKart))) {
-        return json({ error: 'That kart is locked. Unlock it in the kart store first.' }, 403);
+      if (stake > 0 && config.hostEntry === 'staked' && !validEvmAddress(body.wallet)) {
+        // The on-chain seat is paid from the host's Privy EVM wallet. Do not
+        // reserve a staked seat that can never be funded.
+        return json({ error: 'Connect an Arc wallet before creating a staked room.' }, 400);
       }
 
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -222,6 +230,7 @@ export default {
       const session = cleanString(url.searchParams.get('session'), 64);
       const identity = cleanString(url.searchParams.get('identity'), 64);
       const wallet = cleanString(url.searchParams.get('wallet'), 64);
+      const entry = url.searchParams.get('entry') === 'staked' ? 'staked' : 'free';
       if (!/^[A-Z2-9]{5}$/.test(code)) return json({ error: 'invalid room code' }, 400);
 
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -233,6 +242,7 @@ export default {
       headers.set('X-Player-Session', session);
       headers.set('X-Player-Identity', identity);
       headers.set('X-Player-Wallet', wallet);
+      headers.set('X-Player-Entry', entry);
       return stub.fetch(new Request('https://room/websocket', {
         method: 'GET',
         headers,
@@ -296,6 +306,7 @@ export class RoomDurableObject {
     this.hostToken = null;
     this.phase = PHASE.CREATED;
     this.results = [];
+    this.settlement = null;
     this.nextId = 1;
     this.countdownEnds = 0;
     this.closed = false;
@@ -305,6 +316,7 @@ export class RoomDurableObject {
       this.hostToken = (await state.storage.get('hostToken')) || null;
       this.phase = (await state.storage.get('phase')) || PHASE.CREATED;
       this.results = (await state.storage.get('results')) || [];
+      this.settlement = (await state.storage.get('settlement')) || null;
       this.nextId = (await state.storage.get('nextId')) || 1;
       this.countdownEnds = (await state.storage.get('countdownEnds')) || 0;
       this.closed = (await state.storage.get('closed')) || false;
@@ -352,11 +364,17 @@ export class RoomDurableObject {
         track: this.config.track,
         quality: this.config.quality,
         laps: this.config.laps,
+        mode: this.config.mode || 'race',
+        timeTarget: this.config.timeTarget || 0,
+        stake: this.config.stake || 0,
+        stakeUsdc: this.config.stakeUsdc || 0,
         autoStart: this.config.autoStart === true,
         phase: this.phase,
         started: this.phase !== PHASE.WAITING && this.phase !== PHASE.FULL,
         players,
         seats: players.length,
+        results: this.results,
+        settlement: this.settlement,
       });
     }
 
@@ -372,17 +390,23 @@ export class RoomDurableObject {
       const session = request.headers.get('X-Player-Session') || '';
       const identity = cleanString(request.headers.get('X-Player-Identity'), 64);
       const wallet = cleanString(request.headers.get('X-Player-Wallet'), 64);
-      const claimingHost = !!token && token === this.hostToken && this.sessions.size === 0;
+      const roomStake = Number(this.config.stake) || 0;
+      const wantsStaked = roomStake > 0 &&
+        request.headers.get('X-Player-Entry') === 'staked';
+      if (wantsStaked && !validEvmAddress(wallet)) {
+        return json({ error: 'Connect an Arc wallet to take a staked seat.' }, 409);
+      }
+      const entry = wantsStaked ? 'staked' : 'free';
+      // The host capability token is a secret only the creator holds, so a
+      // host can claim the seat even if a guest connected during the stake
+      // transaction. Once claimed, the token is cleared.
+      const claimingHost = !!token && token === this.hostToken;
       if (this.phase === PHASE.CREATED && !claimingHost) {
         return json({ error: 'room is not ready yet' }, 409);
       }
       if (quality && quality !== this.config.quality) {
         return json({ error: `this room requires the ${this.config.quality} pack` }, 409);
       }
-      if (claimingHost && !(await hasEntitlement(this.env, wallet, this.config.hostKart))) {
-        return json({ error: 'That kart is locked. Unlock it in the kart store first.' }, 403);
-      }
-
       // Session token restores the exact seat (including host rights) after a
       // network drop. Otherwise an identity can only occupy one seat.
       let player = session && [...this.sessions.values()].find((p) => p.session === session);
@@ -412,16 +436,20 @@ export class RoomDurableObject {
         player.connected = true;
         player.disconnectedAt = 0;
         if (wallet) player.wallet = wallet;
+        player.entry = entry;
       } else {
         player = {
           id: this.nextId++,
           name,
           identity,
           wallet,
+          entry,
           quality: quality || this.config.quality,
-          isHost: claimingHost || this.sessions.size === 0,
+          isHost: claimingHost || (!this.hostToken && this.sessions.size === 0),
           kart: claimingHost ? this.config.hostKart || '' : '',
           ready: false,
+          laps: 0,
+          progress: 0,
           session: crypto.randomUUID(),
           connected: true,
           disconnectedAt: 0,
@@ -471,6 +499,9 @@ export class RoomDurableObject {
       isHost: p.isHost,
       kart: p.kart || '',
       ready: !!p.ready,
+      entry: p.entry || 'free',
+      laps: Number(p.laps) || 0,
+      progress: Number(p.progress) || 0,
       connected: !!p.connected,
     }));
   }
@@ -483,6 +514,8 @@ export class RoomDurableObject {
       seats: this.sessions.size,
       connected: this.connectedCount(),
       updated: Date.now(),
+      settlement: this.settlement,
+      results: this.results,
     };
   }
 
@@ -492,6 +525,7 @@ export class RoomDurableObject {
       hostToken: this.hostToken,
       phase: this.phase,
       results: this.results,
+      settlement: this.settlement,
       nextId: this.nextId,
       countdownEnds: this.countdownEnds,
       closed: this.closed,
@@ -513,6 +547,10 @@ export class RoomDurableObject {
         track: room.track,
         quality: room.quality,
         laps: room.laps,
+        mode: room.mode,
+        timeTarget: room.timeTarget,
+        stake: room.stake,
+        stakeUsdc: room.stakeUsdc,
         maxPlayers: room.maxPlayers,
         players: room.connected,
         seats: room.seats,
@@ -555,15 +593,22 @@ export class RoomDurableObject {
 
   canStart() {
     const players = this.allConnected();
+    const staked = players.filter((p) => p.entry === 'staked');
+    const stakedOk = !(Number(this.config && this.config.stake) > 0) || staked.length >= 3;
     return players.length >= 2 &&
-      players.every((p) => p.ready && p.kart) &&
+      stakedOk &&
+      players.every((p) => p.ready && p.kart &&
+        (p.entry !== 'staked' || validEvmAddress(p.wallet))) &&
       !!this.config && !!this.config.track && this.config.track !== 'any' &&
       [PHASE.WAITING, PHASE.FULL].includes(this.phase);
   }
 
   async startCountdown() {
     if (!this.canStart()) {
-      this.broadcast({ t: 'error', message: 'Need 2+ players, all ready, all with karts and a valid track.' });
+      const need = Number(this.config && this.config.stake) > 0
+        ? 'Need 3 staked seats and 2+ players, all ready, with karts and a valid track.'
+        : 'Need 2+ players, all ready, all with karts and a valid track.';
+      this.broadcast({ t: 'error', message: need });
       return;
     }
     this.phase = PHASE.COUNTDOWN;
@@ -576,6 +621,9 @@ export class RoomDurableObject {
       endsAt: this.countdownEnds,
       track: this.config.track,
       laps: this.config.laps,
+      mode: this.config.mode || 'race',
+      timeTarget: this.config.timeTarget || 0,
+      stake: this.config.stake || 0,
     });
     await this.state.storage.setAlarm(this.countdownEnds);
   }
@@ -593,6 +641,11 @@ export class RoomDurableObject {
     this.phase = PHASE.RACING;
     this.countdownEnds = 0;
     this.results = [];
+    this.settlement = null;
+    for (const p of this.sessions.values()) {
+      p.laps = 0;
+      p.progress = 0;
+    }
     await this.persist();
     await this.syncRegistry();
     // Keep the legacy `start` message so the existing race bridge is unchanged.
@@ -603,6 +656,9 @@ export class RoomDurableObject {
       laps: this.config.laps,
       seed: this.config.seed,
       phase: this.phase,
+      mode: this.config.mode || 'race',
+      timeTarget: this.config.timeTarget || 0,
+      stake: this.config.stake || 0,
       players: this.roster(),
     });
     // Keep the idle/cleanup alarms alive once the countdown alarm is consumed.
@@ -613,17 +669,32 @@ export class RoomDurableObject {
   async finishRace(results) {
     if (this.phase !== PHASE.RACING) return;
     this.phase = PHASE.RESULTS;
-    this.results = Array.isArray(results) ? results.slice(0, 8) : [];
+    this.results = sortResults(this.config.mode, results).slice(0, 8);
+    const staked = [...this.sessions.values()].filter((p) =>
+      p.entry === 'staked' && validEvmAddress(p.wallet));
+    this.settlement = payoutPlan(Number(this.config.stake) || 0, staked,
+      this.results.filter((r) => r.entry === 'staked'));
     await this.persist();
     await this.syncRegistry();
-    this.broadcast({ t: 'results', results: this.results, phase: this.phase });
+    this.broadcast({
+      t: 'results',
+      results: this.results,
+      settlement: this.settlement,
+      phase: this.phase,
+      mode: this.config.mode || 'race',
+    });
   }
 
   async resetToLobby() {
     this.phase = PHASE.WAITING;
     this.countdownEnds = 0;
     this.results = [];
-    for (const p of this.sessions.values()) p.ready = false;
+    this.settlement = null;
+    for (const p of this.sessions.values()) {
+      p.ready = false;
+      p.laps = 0;
+      p.progress = 0;
+    }
     await this.persist();
     await this.syncRegistry();
     this.broadcast({ t: 'rematch', players: this.roster(), phase: this.phase });
@@ -709,10 +780,6 @@ export class RoomDurableObject {
         const kart = cleanString(data.kart, 64);
         if (!kart) break;
         const wallet = cleanString(data.wallet, 64) || player.wallet || '';
-        if (!(await hasEntitlement(this.env, wallet, kart))) {
-          this.error(ws, 'That kart is locked. Unlock it in the kart store first.');
-          break;
-        }
         player.wallet = wallet;
         player.kart = kart;
         if (player.isHost) {
@@ -779,6 +846,7 @@ export class RoomDurableObject {
         const now = Date.now();
         if (now - player.lastState < MIN_STATE_INTERVAL_MS) break;
         player.lastState = now;
+        player.laps = Math.max(player.laps || 0, Number(data.lap) || 0);
         this.broadcast({
           t: 'state',
           from: player.id,
@@ -793,7 +861,16 @@ export class RoomDurableObject {
 
       case 'lap': {
         if (this.phase !== PHASE.RACING) break;
-        this.broadcast({ t: 'lap', from: player.id, time: Number(data.time) || 0, lap: Number(data.lap) || 1 });
+        const lap = Math.max(1, Number(data.lap) || 1);
+        player.laps = Math.max(player.laps || 0, lap);
+        this.broadcast({
+          t: 'lap',
+          from: player.id,
+          name: player.name,
+          time: Number(data.time) || 0,
+          lap,
+        });
+        this.broadcast({ t: 'roster', players: this.roster() });
         break;
       }
 
@@ -801,10 +878,21 @@ export class RoomDurableObject {
         if (this.phase !== PHASE.RACING || this.results.some((r) => r.id === player.id)) break;
         const time = Number(data.time);
         if (!Number.isFinite(time) || time < 0) break;
-        this.results.push({ id: player.id, name: player.name, time });
-        this.results.sort((a, b) => a.time - b.time);
+        const laps = Math.max(0, Number(data.laps) || player.laps || 0);
+        const progress = Number(data.progress) || 0;
+        player.laps = laps;
+        player.progress = progress;
+        this.results.push({
+          id: player.id,
+          name: player.name,
+          time,
+          laps,
+          progress,
+          entry: player.entry || 'free',
+        });
+        this.results = sortResults(this.config.mode, this.results);
         await this.persist();
-        this.broadcast({ t: 'results', results: this.results, phase: this.phase });
+        this.broadcast({ t: 'results', results: this.results, phase: this.phase, mode: this.config.mode || 'race' });
         // All connected players have reported a time: move to RESULTS.
         if (this.results.length >= this.allConnected().length) await this.finishRace(this.results);
         break;

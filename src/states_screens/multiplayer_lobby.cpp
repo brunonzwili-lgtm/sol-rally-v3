@@ -57,13 +57,14 @@ enum RoomIcon
 MultiplayerLobby::MultiplayerLobby() : Screen("multiplayer_lobby.stkgui")
 {
     for (int i = 0; i < 6; i++) m_views[i] = NULL;
-    m_landing_status = NULL; m_name = NULL; m_code = NULL;
+    m_landing_status = NULL; m_name = NULL; m_code = NULL; m_entry = NULL;
     m_browse_status = NULL; m_browse_detail = NULL; m_rooms = NULL;
     m_room_icons = NULL; m_browse_empty_icon = NULL;
     m_browse_empty_title = NULL; m_browse_empty_hint = NULL;
     m_create_status = NULL; m_room_name = NULL; m_is_public = NULL;
     m_auto_start = NULL; m_track = NULL; m_laps = NULL; m_quality = NULL;
-    m_seats = NULL; m_track_preview = NULL;
+    m_seats = NULL; m_mode = NULL; m_time_target = NULL; m_stake = NULL;
+    m_track_preview = NULL;
     m_kart_status = NULL; m_karts = NULL;
     m_room_title = NULL; m_room_status = NULL; m_countdown = NULL;
     m_room_code = NULL; m_track_info = NULL; m_lobby_preview = NULL;
@@ -135,6 +136,7 @@ void MultiplayerLobby::loadedFromFile()
     m_landing_status = getWidget<GUIEngine::LabelWidget>("landing_status");
     m_name = getWidget<GUIEngine::TextBoxWidget>("name");
     m_code = getWidget<GUIEngine::TextBoxWidget>("code");
+    m_entry = getWidget<GUIEngine::SpinnerWidget>("entry");
 
     m_browse_status = getWidget<GUIEngine::LabelWidget>("browse_status");
     m_browse_detail = getWidget<GUIEngine::LabelWidget>("browse_detail");
@@ -151,6 +153,9 @@ void MultiplayerLobby::loadedFromFile()
     m_laps = getWidget<GUIEngine::SpinnerWidget>("laps");
     m_quality = getWidget<GUIEngine::SpinnerWidget>("quality");
     m_seats = getWidget<GUIEngine::SpinnerWidget>("seats");
+    m_mode = getWidget<GUIEngine::SpinnerWidget>("mode");
+    m_time_target = getWidget<GUIEngine::SpinnerWidget>("time_target");
+    m_stake = getWidget<GUIEngine::SpinnerWidget>("stake");
     m_track_preview = getWidget<GUIEngine::IconButtonWidget>("track_preview");
 
     m_kart_status = getWidget<GUIEngine::LabelWidget>("kart_status");
@@ -216,6 +221,39 @@ void MultiplayerLobby::loadedFromFile()
         m_seats->addLabel(_("8"));
         m_seats->setValue(1);
     }
+    if (m_mode != NULL)
+    {
+        m_mode->clearLabels();
+        m_mode->addLabel(_("Race"));
+        m_mode->addLabel(_("Lap Trial"));
+        m_mode->setValue(0);
+    }
+    if (m_time_target != NULL)
+    {
+        m_time_target->clearLabels();
+        for (int minutes = 1; minutes <= 15; minutes++)
+            m_time_target->addLabel(StringUtils::toWString(
+                StringUtils::toString(minutes) + " min"));
+        m_time_target->setValue(2);   // 3 minutes
+    }
+    if (m_stake != NULL)
+    {
+        m_stake->clearLabels();
+        m_stake->addLabel(_("Free"));
+        for (int usdc = 1; usdc <= 25; usdc++)
+            m_stake->addLabel(StringUtils::toWString(
+                StringUtils::toString(usdc) + " USDC"));
+        m_stake->setValue(0);
+    }
+    if (m_entry != NULL)
+    {
+        m_entry->clearLabels();
+        m_entry->addLabel(_("Free entry"));
+        m_entry->addLabel(_("Staked entry"));
+        m_entry->setValue(0);
+    }
+    if (m_time_target != NULL) m_time_target->setActive(false);
+    if (m_stake != NULL) m_stake->setActive(false);
     if (m_laps != NULL) m_laps->setValue(3);
     if (m_is_public != NULL) m_is_public->setState(true);
     if (m_auto_start != NULL) m_auto_start->setState(false);
@@ -383,9 +421,9 @@ void MultiplayerLobby::refreshPreview()
 // ---------------------------------------------------------------------------
 void MultiplayerLobby::refreshKartLocks()
 {
-    // Kart lists are unlocked in the UI. The Kart Market still owns cosmetic
-    // ownership and the room relay still validates paid karts for online play;
-    // this screen no longer rebuilds the ribbon with lock badges.
+    // Karts are cosmetic and every kart is selectable. There are no
+    // entitlements to check, so this screen never rebuilds the ribbon with
+    // lock badges.
 }   // refreshKartLocks
 
 // ---------------------------------------------------------------------------
@@ -514,7 +552,7 @@ void MultiplayerLobby::refreshUi()
     std::istringstream in(blob);
     std::string line;
     while (std::getline(in, line)) lines.push_back(line);
-    if (lines.size() < 15) return;
+    if (lines.size() < 16) return;
 
     const std::string& status = lines[0];
     const std::string& code = lines[1];
@@ -530,6 +568,21 @@ void MultiplayerLobby::refreshUi()
     const int countdown = atoi(lines[13].c_str());
     const std::string& results = lines[14];
 
+    std::string mode = "race";
+    int time_target = 0;
+    int stake_usdc = 0;
+    std::string settlement;
+    {
+        std::vector<std::string> meta;
+        std::istringstream meta_in(lines[15]);
+        std::string field;
+        while (std::getline(meta_in, field, '|')) meta.push_back(field);
+        if (meta.size() > 0 && !meta[0].empty()) mode = meta[0];
+        if (meta.size() > 1) time_target = atoi(meta[1].c_str());
+        if (meta.size() > 2) stake_usdc = atoi(meta[2].c_str());
+        if (meta.size() > 3) settlement = meta[3];
+    }
+
     setStatus(status);
     if (m_room_status != NULL)
         m_room_status->setText(StringUtils::toWString(status), false);
@@ -540,9 +593,21 @@ void MultiplayerLobby::refreshUi()
         m_room_code->setText(StringUtils::toWString(
             code.empty() ? std::string("Room code: ----") : std::string("Room code: ") + code), false);
     if (m_track_info != NULL)
-        m_track_info->setText(StringUtils::toWString(
-            "Track: " + track + "  |  Host: " + host + "  |  Laps: " +
-            StringUtils::toString(laps) + "  |  Pack: " + quality), false);
+    {
+        std::string info = "Track: " + track + "  |  Host: " + host;
+        if (mode == "lap_trial")
+            info += "  |  Lap Trial: " + StringUtils::toString(time_target / 60) + " min";
+        else
+            info += "  |  Laps: " + StringUtils::toString(laps);
+        info += "  |  Pack: " + quality;
+        if (stake_usdc > 0)
+            info += "  |  Stake: " + StringUtils::toString(stake_usdc) + " USDC";
+        else
+            info += "  |  Free entry";
+        if (!settlement.empty())
+            info += "  |  " + settlement;
+        m_track_info->setText(StringUtils::toWString(info), false);
+    }
     if (m_countdown != NULL)
     {
         m_countdown->setText(countdown > 0
@@ -584,7 +649,7 @@ void MultiplayerLobby::refreshUi()
     {
         m_roster->clear();
         int occupied = 0;
-        for (size_t i = 15; i < lines.size(); i++)
+        for (size_t i = 16; i < lines.size(); i++)
         {
             if (lines[i].empty()) continue;
             occupied++;
@@ -629,11 +694,14 @@ void MultiplayerLobby::refreshUi()
             std::string part;
             while (std::getline(parts, part, ':')) f.push_back(part);
             if (f.size() < 3) continue;
+            std::string time_text = f[2] + " s";
+            if (mode == "lap_trial" && f.size() > 3 && !f[3].empty())
+                time_text = f[3] + " laps";
             m_result_list->addItem(f[0], {
                 GUIEngine::ListWidget::ListCell(
                     StringUtils::toWString(StringUtils::toString(position++)), -1, 1, false),
                 GUIEngine::ListWidget::ListCell(StringUtils::toWString(f[1]), -1, 4, false),
-                GUIEngine::ListWidget::ListCell(StringUtils::toWString(f[2] + " s"), -1, 2, false),
+                GUIEngine::ListWidget::ListCell(StringUtils::toWString(time_text), -1, 2, false),
             });
         }
     }
@@ -656,9 +724,8 @@ void MultiplayerLobby::chooseKartThen(Pending action, const std::string& code)
     refreshKartLocks();
     if (m_kart_status != NULL)
     {
-        const std::string status = NightBridge::kartAccessStatus();
-        m_kart_status->setText(StringUtils::toWString(status.empty()
-            ? "Pick an unlocked kart, then confirm." : status), false);
+        m_kart_status->setText(StringUtils::toWString(
+            "Pick a kart, then confirm."), false);
     }
     setView(VIEW_KART);
 }   // chooseKartThen
@@ -668,9 +735,9 @@ void MultiplayerLobby::runPending()
 {
     std::string kart = m_karts != NULL
         ? m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER) : std::string();
-    if (kart.empty() || !NightBridge::isKartUnlocked(kart))
+    if (kart.empty())
     {
-        setStatus("That kart is locked. Unlock it in the kart store first.");
+        setStatus("Pick a kart before continuing.");
         return;
     }
     MultiplayerBridge::uiSetKart(kart);
@@ -688,6 +755,14 @@ void MultiplayerLobby::runPending()
                 setStatus("Enter a room name before creating.");
                 break;
             }
+            const std::string mode =
+                m_mode != NULL && m_mode->getValue() == 1 ? "lap_trial" : "race";
+            const int time_target = m_time_target != NULL && mode == "lap_trial"
+                ? (m_time_target->getValue() + 1) * 60 : 0;
+            const int stake_usdc = m_stake != NULL ? m_stake->getValue() : 0;
+            const std::string entry =
+                (m_entry != NULL && m_entry->getValue() == 1) || stake_usdc > 0
+                    ? "staked" : "free";
             MultiplayerBridge::uiCreateRoom(
                 playerName(),
                 room_name,
@@ -698,16 +773,18 @@ void MultiplayerLobby::runPending()
                 m_quality != NULL ? qualityId(m_quality->getValue()) : "low",
                 m_laps != NULL ? m_laps->getValue() : 3,
                 m_auto_start != NULL && m_auto_start->getState(),
-                kart, identity());
+                kart, identity(), mode, time_target, stake_usdc, entry);
             break;
         }
         case PENDING_JOIN:
             MultiplayerBridge::uiJoinRoom(m_pending_code, playerName(),
-                m_quality != NULL ? qualityId(m_quality->getValue()) : "low", identity());
+                m_quality != NULL ? qualityId(m_quality->getValue()) : "low", identity(),
+                m_entry != NULL && m_entry->getValue() == 1 ? "staked" : "free");
             break;
         case PENDING_QUICK_JOIN:
             MultiplayerBridge::uiQuickJoin(playerName(),
-                m_quality != NULL ? qualityId(m_quality->getValue()) : "low", identity());
+                m_quality != NULL ? qualityId(m_quality->getValue()) : "low", identity(),
+                m_entry != NULL && m_entry->getValue() == 1 ? "staked" : "free");
             break;
         default:
             setView(VIEW_LOBBY);
@@ -842,6 +919,24 @@ void MultiplayerLobby::eventCallback(GUIEngine::Widget* /*widget*/,
     else if (name == "track")
     {
         refreshPreview();
+    }
+    else if (name == "mode")
+    {
+        const bool lap_trial = m_mode != NULL && m_mode->getValue() == 1;
+        if (m_time_target != NULL) m_time_target->setActive(lap_trial);
+        if (m_laps != NULL) m_laps->setActive(!lap_trial);
+    }
+    else if (name == "entry")
+    {
+        const bool staked = m_entry != NULL && m_entry->getValue() == 1;
+        if (m_stake != NULL)
+        {
+            m_stake->setActive(staked);
+            if (staked && m_stake->getValue() == 0) m_stake->setValue(1);
+            // Switching back to a free entry must clear the stake too,
+            // otherwise the room would still be treated as staked.
+            if (!staked) m_stake->setValue(0);
+        }
     }
 }   // eventCallback
 

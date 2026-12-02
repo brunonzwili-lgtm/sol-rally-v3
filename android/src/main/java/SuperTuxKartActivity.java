@@ -87,17 +87,6 @@ public class SuperTuxKartActivity extends SDLActivity
     // ------------------------------------------------------------------------
     private native static void pauseRenderingJNI();
     // ------------------------------------------------------------------------
-    // Optional Solana Seeker hook. Only attach this to a WebView that loads
-    // our own origin; addJavascriptInterface must not be exposed to arbitrary
-    // web content. Web builds use wasm/web/seeker.js instead.
-    public void attachSeekerBridge(WebView view)
-    {
-        if (view == null)
-            return;
-        view.addJavascriptInterface(new SolrallySeekerBridge(view),
-            SolrallySeekerBridge.JS_NAME);
-    }
-    // ------------------------------------------------------------------------
     private void showExtractProgressPrivate()
     {
         WindowManager wm =

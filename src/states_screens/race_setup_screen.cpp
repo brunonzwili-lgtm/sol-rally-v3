@@ -96,7 +96,7 @@ void RaceSetupScreen::init()
     assert( w2 != NULL );
     w2->clearItems();
 
-    // ---- Add game modes (hackathon cut: 4 modes, Solana flavored)
+    // ---- Add game modes
     irr::core::stringw name1 = irr::core::stringw(_("Mainnet Race")) + L"\n";
     name1 +=  _("Finalize first - weapons allowed, may the fastest validator win!");
 

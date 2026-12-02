@@ -782,8 +782,8 @@ bool KartSelectionScreen::playerQuit(StateManager::ActivePlayer* player)
 
 void KartSelectionScreen::onUpdate(float delta)
 {
-    // Kart selection is presentation-only now: the Kart Market still owns the
-    // Solana purchase flow, but no entitlement rebuild interrupts input here.
+    // Kart selection is presentation-only: the Kart Market is a cosmetic
+    // catalog, and no entitlement rebuild interrupts input here.
     // Dispatch the onUpdate event to each kart, so they can perform their
     // animation if any
     const int amount = m_kart_widgets.size();

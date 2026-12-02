@@ -1,0 +1,12 @@
+{
+  "version": 4,
+  "karts": [
+    { "id": 1, "ident": "sonic", "gameIdent": "emule", "name": "Sonic", "free": true },
+    { "id": 2, "ident": "havoc", "gameIdent": "newkart3", "name": "Havoc", "free": true },
+    { "id": 3, "ident": "kiki", "gameIdent": "newkart4", "name": "Kiki", "free": true },
+    { "id": 4, "ident": "rabbi", "gameIdent": "newkart5", "name": "Rabbi", "free": true },
+    { "id": 5, "ident": "nitro", "gameIdent": "newkart6", "name": "Nitro", "free": true },
+    { "id": 6, "ident": "phantom", "gameIdent": "newkart7", "name": "Phantom", "free": true },
+    { "id": 7, "ident": "foxy", "gameIdent": "piratefox", "name": "Foxy", "free": true }
+  ]
+}

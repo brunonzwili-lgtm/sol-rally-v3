@@ -367,7 +367,7 @@ globalThis.refreshLeaderboardUI = function(track) {
 
   api.setPrivyWallets = function (wallets) {
     globalThis.__solrallyWallets = Array.isArray(wallets) ? wallets : [];
-    const primary = globalThis.__solrallyWallets.find(function (w) { return w && w.chain === 'solana'; }) || globalThis.__solrallyWallets[0];
+    const primary = globalThis.__solrallyWallets.find(function (w) { return w && w.chain === 'ethereum'; }) || globalThis.__solrallyWallets[0];
     globalThis.__solrallyWallet = primary && primary.address ? primary.address : '';
     if (primary) setStatus('Wallet ready: ' + primary.address.slice(0, 8) + '…');
     return globalThis.__solrallyWallets;

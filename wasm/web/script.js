@@ -1,5 +1,5 @@
 import pako from "https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm";
-import * as mp from "./multiplayer.js?v=113";
+import * as mp from "./multiplayer.js?v=115";
 
 let db = null;
 let db_name = "stk_db_v4";
@@ -8,10 +8,9 @@ let idbfs_mount = null;
 // Bump whenever the packed assets change: the browser caches the unpacked
 // tarball in IndexedDB under this version, so without a bump a stale copy
 // keeps being reused and asset edits never appear.
-let data_version = 153;
-// The engine binary is versioned separately so an engine rebuild does not
-// invalidate the packed asset cache in IndexedDB.
-let wasm_version = 135;
+let data_version = 154;
+// index.html versions the engine separately so a rebuild does not invalidate
+// the packed asset cache in IndexedDB.
 
 // Local preview helper: /?track=abyss launches straight into that track.
 // Without the query parameter the game starts normally.
@@ -381,9 +380,9 @@ async function load_config() {
   globalThis.config = config;
 }
 
-// ---- Cosmetic kart entitlements -------------------------------------------
-// The C++ kart screens poll these globals. Nothing is unlocked until the
-// read-only Solana check has produced an entitlement for the signed-in wallet.
+// ---- Cosmetic kart availability -------------------------------------------
+// The C++ kart screens poll these globals. Every kart is selectable for now:
+// ownership is a cosmetic Kart Market concern, not a race-entry gate.
 let kartAccessState = {
   version: 0,
   ready: false,
@@ -417,36 +416,17 @@ function publishKartAccess(map, status, ready) {
 }
 
 function kartAccessAllows(ident) {
-  return !!(ident && kartAccessState.map[String(ident)]);
+  // Every kart is choosable while the economy moves to Arc.
+  return !!ident;
 }
 
 function refreshKartAccess() {
   if (kartAccessPending) return kartAccessPending;
-  kartAccessPending = (async () => {
-    const privy = globalThis.__solrallyPrivy;
-    const signedIn = privy && typeof privy.isSignedIn === "function" &&
-      privy.isSignedIn();
-    // Seeker is an alternate wallet source for the same devnet kart PDAs.
-    const seeker = globalThis.__solrallySeeker;
-    const seekerAddress = seeker && typeof seeker.address === "function"
-      ? String(seeker.address() || "") : "";
-    const address = signedIn && typeof privy.walletAddress === "function"
-      ? String(privy.walletAddress() || "") : seekerAddress;
-    try {
-      const store = await import("/kart-store.js?v=5");
-      // Includes the free karts even when signed out, so every kart keeps its
-      // real name and only Kiki/Rabbi/Phantom show a lock badge.
-      const map = await store.entitlementsForOwner(address);
-      publishKartAccess(map,
-        address ? "Kart unlocks loaded" : "Free karts ready; sign in for paid karts",
-        true);
-      return !!address;
-    } catch (e) {
-      publishKartAccess({}, "Kart unlocks unavailable: " + (e && e.message || e), false);
-      return false;
-    }
-  })().then((value) => { kartAccessPending = null; return value; },
-            (error) => { kartAccessPending = null; throw error; });
+  kartAccessPending = Promise.resolve().then(() => {
+    publishKartAccess({}, "All karts available", true);
+    return true;
+  }).then((value) => { kartAccessPending = null; return value; },
+          (error) => { kartAccessPending = null; throw error; });
   return kartAccessPending;
 }
 
@@ -470,9 +450,6 @@ window.addEventListener("message", (event) => {
   if (data && (data.type === "solrally-karts-changed" ||
                data.type === "solrally-signed-in"))
     refreshKartAccess().catch(() => {});
-});
-window.addEventListener("solrally-seeker-connected", () => {
-  refreshKartAccess().catch(() => {});
 });
 try {
   const kartChannel = new BroadcastChannel("solrally-karts");
@@ -625,12 +602,8 @@ function show_fatal(msg) {
 
 Module["canvas"] = document.getElementById("canvas")
 
-// Bust stale caches on the wasm binary.
-// An old cached solrally.wasm paired with the current solrally.js
-// aborts with "No EM_ASM constant found at address ...". Versioning the URL
-// guarantees a matching pair no matter what any CDN or browser cached.
-Module["locateFile"] = (path) =>
-  path.endsWith(".wasm") ? path + "?v=" + wasm_version : path;
+// index.html installs locateFile before the compiled runtime loads, pairing
+// the JS and WASM cache versions before the first binary request.
 globalThis.main = main;
 globalThis.sync_idbfs = sync_idbfs;
 globalThis.load_idbfs = load_idbfs;

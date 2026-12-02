@@ -14,6 +14,8 @@
 // State group layout (12 floats, must match multiplayer_bridge.cpp):
 //   [server_id, px,py,pz, qx,qy,qz,qw, vx,vy,vz, lap]
 
+import { joinStake, stakesConfigured } from './arc-stakes.js';
+
 let workerUrl = '';
 const handlers = new Map();
 let socket = null;
@@ -134,6 +136,10 @@ let uiPhase = 'CREATED';
 let uiPublic = true;
 let uiMaxPlayers = 4;
 let uiSeats = 0;
+let uiMode = 'race';
+let uiTimeTarget = 0;
+let uiStakeUsdc = 0;
+let uiSettlement = '';
 let uiCountdownEnds = 0;
 let uiInRoom = false;
 let uiIsHost = false;
@@ -142,6 +148,23 @@ let uiRoster = [];
 function pageQuality() {
   const el = document.getElementById('quality_select');
   return (el && el.value) || 'low';
+}
+
+function formatUsdc(units) {
+  const n = Number(units) || 0;
+  return (n / 1e6).toFixed(2).replace(/\.00$/, '');
+}
+
+function settlementText(settlement) {
+  if (!settlement) return '';
+  if (settlement.incomplete)
+    return 'Pot ' + formatUsdc(settlement.pot) +
+      ' USDC - settlement pending three staked finishers';
+  if (!Array.isArray(settlement.winners) || !settlement.winners.length)
+    return 'Pot refunded';
+  const parts = settlement.winners.map((w, i) =>
+    ['1st', '2nd', '3rd'][i] + ' ' + (w.name || 'RACER') + ' ' + formatUsdc(w.amount) + ' USDC');
+  return 'Pot ' + formatUsdc(settlement.pot) + ' USDC - ' + parts.join(', ');
 }
 
 function publishUi() {
@@ -161,6 +184,7 @@ function publishUi() {
     String(uiSeats),                            // 12
     String(uiCountdownEnds ? Math.max(0, Math.ceil((uiCountdownEnds - Date.now()) / 1000)) : 0), // 13
     globalThis.__stkMpResults || '',            // 14
+    [uiMode, String(uiTimeTarget), String(uiStakeUsdc), uiSettlement].join('|'), // 15
   ];
   for (const p of uiRoster) {
     lines.push([
@@ -208,19 +232,6 @@ function walletAddress() {
     ? String(api.walletAddress() || '') : '';
 }
 
-function kartUnlocked(kart) {
-  const api = globalThis.__solrallyKartAccess;
-  return !!(kart && api && typeof api.allows === 'function' && api.allows(kart));
-}
-
-async function ensureKartUnlocked(kart) {
-  if (kartUnlocked(kart)) return true;
-  const api = globalThis.__solrallyKartAccess;
-  if (!api || typeof api.refresh !== 'function') return false;
-  try { await api.refresh(); } catch (e) { return false; }
-  return kartUnlocked(kart);
-}
-
 function resetRoomState(status) {
   uiInRoom = false;
   uiIsHost = false;
@@ -228,6 +239,10 @@ function resetRoomState(status) {
   uiCode = '';
   uiPhase = 'CREATED';
   uiSeats = 0;
+  uiMode = 'race';
+  uiTimeTarget = 0;
+  uiStakeUsdc = 0;
+  uiSettlement = '';
   uiCountdownEnds = 0;
   globalThis.__stkMpSession = '';
   globalThis.__stkMpResults = '';
@@ -256,11 +271,6 @@ globalThis.solrallyMp = {
   setMyKart(kart) {
     const ident = String(kart || '');
     if (!ident) return false;
-    if (!kartUnlocked(ident)) {
-      globalThis.__stkMpMyKart = '';
-      say('That kart is locked. Unlock it in the kart store first.');
-      return false;
-    }
     globalThis.__stkMpMyKart = ident;
     if (uiInRoom) send({ t: 'kart', kart: ident, wallet: walletAddress() });
     publishUi();
@@ -281,18 +291,23 @@ globalThis.solrallyMp = {
     refreshBrowserRooms(false);
   },
 
-  uiQuickJoin(name, quality, identity) {
+  uiQuickJoin(name, quality, identity, entry = 'free') {
+    const staked = entry === 'staked';
     const room = browserRooms.find((r) => JOINABLE_PHASES.includes(r.phase || 'WAITING') &&
-      (r.players ?? r.seats ?? 0) < (r.maxPlayers || 4) && r.public !== false);
+      (r.players ?? r.seats ?? 0) < (r.maxPlayers || 4) && r.public !== false &&
+      (staked ? Number(r.stakeUsdc) > 0 : !(Number(r.stakeUsdc) > 0)));
     if (!room) {
-      browserStatus = 'No joinable public rooms right now.';
+      browserStatus = staked
+        ? 'No open staked rooms right now.'
+        : 'No joinable public rooms right now.';
       publishBrowser();
       return;
     }
-    uiJoinRoom(room.code, name || browserName(), quality || room.quality || 'low', identity || '');
+    uiJoinRoom(room.code, name || browserName(), quality || room.quality || 'low',
+      identity || '', entry);
   },
 
-  uiJoinSelected(code, name, quality, identity) {
+  uiJoinSelected(code, name, quality, identity, entry = 'free') {
     const room = browserRooms.find((r) => r.code === String(code || '').toUpperCase());
     if (!room) return;
     if (!JOINABLE_PHASES.includes(room.phase || 'WAITING') ||
@@ -302,7 +317,8 @@ globalThis.solrallyMp = {
       publishBrowser();
       return;
     }
-    uiJoinRoom(room.code, name || browserName(), quality || room.quality || 'low', identity || '');
+    uiJoinRoom(room.code, name || browserName(), quality || room.quality || 'low',
+      identity || '', entry);
   },
 
   // Called from C++ (World update, ~30 Hz) with the local kart's pose.
@@ -311,50 +327,58 @@ globalThis.solrallyMp = {
   },
 
   // Full room configuration from the single in-game multiplayer screen.
-  uiCreateRoom(name, roomName, isPublic, maxPlayers, track, quality, laps, autoStart, kart, identity) {
+  uiCreateRoom(name, roomName, isPublic, maxPlayers, track, quality, laps,
+               autoStart, kart, identity, mode = 'race', timeTarget = 0,
+               stakeUsdc = 0, entry = 'free') {
     if (!requireSignedIn()) return;
     const racer = displayName(name);
     const ident = String(kart || '');
+    const stake = Math.max(0, Math.round(Number(stakeUsdc) || 0));
+    const staked = entry === 'staked' || stake > 0;
+    if (staked && stake === 0) {
+      say('Pick a USDC stake amount for a staked room.');
+      return;
+    }
+    if (staked && !stakesConfigured()) {
+      say('Staked rooms are not live yet: the Arc escrow contract is not deployed.');
+      return;
+    }
+    if (staked && !walletAddress()) {
+      say('Connect an Arc USDC wallet before creating a staked room.');
+      return;
+    }
     uiQuality = String(quality || pageQuality());
-    say('Checking kart unlock...');
-    ensureKartUnlocked(ident).then((unlocked) => {
-      if (!unlocked) {
-        say('That kart is locked. Unlock it in the kart store first.');
-        return false;
-      }
-      const wallet = walletAddress();
-      if (!wallet) {
-        say('Open the kart store to create a Solana wallet first.');
-        return false;
-      }
-      globalThis.__stkMpMyKart = ident;
-      say('Creating room...');
-      return createRoom({
-        host: racer,
-        name: String(roomName || racer || 'Room'),
-        public: !!isPublic,
-        maxPlayers: Number(maxPlayers) || 4,
-        track: String(track || 'ravenbridge_mansion'),
-        quality: uiQuality,
-        laps: Number(laps) || 3,
-        autoStart: !!autoStart,
-        kart: ident,
-        identity: String(identity || ''),
-        wallet,
-      });
+    globalThis.__stkMpMyKart = ident;
+    say(staked && stake > 0 ? 'Creating staked room...' : 'Creating room...');
+    createRoom({
+      host: racer,
+      name: String(roomName || racer || 'Room'),
+      public: !!isPublic,
+      maxPlayers: Number(maxPlayers) || 4,
+      track: String(track || 'ravenbridge_mansion'),
+      quality: uiQuality,
+      laps: Number(laps) || 3,
+      autoStart: !!autoStart,
+      kart: ident,
+      identity: String(identity || ''),
+      wallet: walletAddress(),
+      mode: mode === 'lap_trial' ? 'lap_trial' : 'race',
+      timeTarget: Number(timeTarget) || 0,
+      stakeUsdc: stake,
+      entry: staked ? 'staked' : 'free',
     }).then((data) => {
       if (data) say('In room ' + data.code + '. Share the code with friends.');
     }).catch((e) => say('Create failed: ' + (e && e.message ? e.message : e)));
   },
 
-  uiJoinRoom(code, name, quality, identity) {
+  uiJoinRoom(code, name, quality, identity, entry = 'free') {
     if (!requireSignedIn()) return;
     const c = String(code || '').trim().toUpperCase();
     if (!c) { say('Enter a room code first.'); return; }
     const racer = displayName(name);
     uiQuality = String(quality || pageQuality());
     say('Joining ' + c + '...');
-    roomInfo(c).then((info) => {
+    roomInfo(c).then(async (info) => {
       if (info.quality && info.quality !== uiQuality) {
         say('This room needs the ' + info.quality + ' texture pack. Match it before joining.');
         return;
@@ -367,11 +391,29 @@ globalThis.solrallyMp = {
         say('This room is full.');
         return;
       }
+      const stakeUsdc = Number(info.stakeUsdc) || 0;
+      const wantsStaked = entry === 'staked' && stakeUsdc > 0;
+      if (wantsStaked && !stakesConfigured()) {
+        say('This staked room needs the Arc escrow contract, which is not deployed yet.');
+        return;
+      }
+      if (wantsStaked && !walletAddress()) {
+        say('Connect an Arc USDC wallet to take a staked seat.');
+        return;
+      }
+      if (wantsStaked) {
+        say('Approving ' + stakeUsdc + ' USDC stake on Arc...');
+        await joinStake(c, BigInt(stakeUsdc) * 1000000n);
+      }
       uiTrack = info.track || uiTrack;
       uiLaps = Number(info.laps) || uiLaps;
+      uiMode = info.mode || 'race';
+      uiTimeTarget = Number(info.timeTarget) || 0;
+      uiStakeUsdc = stakeUsdc;
       connect({ code: c, name: racer, quality: uiQuality,
-                identity: String(identity || ''), wallet: walletAddress() });
-    }).catch((e) => say('Join failed: ' + e.message));
+                identity: String(identity || ''), wallet: walletAddress(),
+                entry: wantsStaked ? 'staked' : 'free' });
+    }).catch((e) => say('Join failed: ' + ((e && e.message) ? e.message : e)));
   },
 
   // Legacy entry points used by the older room screens.
@@ -389,7 +431,7 @@ globalThis.solrallyMp = {
   // Called by the race bridge when the local kart crosses the line. The DO
   // collects these and broadcasts sorted results to every player.
   uiLap(lap, time) { sendLap(lap, time); },
-  uiFinish(time) { sendFinish(time); },
+  uiFinish(time, laps = 0, progress = 0) { sendFinish(time, laps, progress); },
 
   uiSetTrack(track, laps) {
     if (!send({ t: 'track', track: String(track || ''), laps: Number(laps) || 0 }))
@@ -450,15 +492,20 @@ function queueRemoteState(message) {
 export async function createRoom({ host, name, public: isPublic = true, maxPlayers = 4,
                                    track = 'any', quality = 'low', laps = 3,
                                    autoStart = false, kart = '', identity = '',
-                                   wallet = '' }) {
+                                   wallet = '', mode = 'race', timeTarget = 0,
+                                   stakeUsdc = 0, entry = 'free' }) {
   const data = await api('/api/rooms', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ host, name, public: isPublic, maxPlayers, track, quality,
-                           laps, autoStart, kart, identity, wallet }),
+                           laps, autoStart, kart, identity, wallet, mode,
+                           timeTarget, stakeUsdc, entry }),
   });
+  if (entry === 'staked' && Number(stakeUsdc) > 0) {
+    await joinStake(data.code, BigInt(Math.round(Number(stakeUsdc))) * 1000000n);
+  }
   connect({ code: data.code, name: host, quality, token: data.hostToken,
-            identity, kart, wallet });
+            identity, kart, wallet, entry, mode, timeTarget });
   return data;
 }
 
@@ -499,16 +546,17 @@ function scheduleReconnect(reason) {
 }
 
 export function connect({ code, name, quality, token = '', identity = '', session = '',
-                          kart = '', wallet = '', isReconnect = false }) {
+                          kart = '', wallet = '', entry = 'free', mode = 'race',
+                          timeTarget = 0, isReconnect = false }) {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (browserRefreshTimer) { clearInterval(browserRefreshTimer); browserRefreshTimer = null; }
   if (!isReconnect)
   {
-    lastConnect = { code, name, quality, token, identity, kart, wallet };
+    lastConnect = { code, name, quality, token, identity, kart, wallet, entry, mode, timeTarget };
     reconnectAttempts = 0;
   }
   if (socket) socket.close();
-  const query = new URLSearchParams({ code, name, quality, token, identity, session,
+  const query = new URLSearchParams({ code, name, quality, token, identity, session, entry,
                                       wallet: wallet || (lastConnect && lastConnect.wallet) || '' });
   const url = workerUrl.replace(/^http/, 'ws') + '/ws?' + query;
   const thisSocket = new WebSocket(url);
@@ -533,6 +581,10 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         uiTrack = message.room.track || uiTrack;
         uiLaps = Number(message.room.laps) || uiLaps;
         uiQuality = message.room.quality || uiQuality;
+        uiMode = message.room.mode || 'race';
+        uiTimeTarget = Number(message.room.timeTarget) || 0;
+        uiStakeUsdc = Number(message.room.stakeUsdc) || 0;
+        uiSettlement = '';
         uiPhase = message.room.phase || 'WAITING';
         uiSeats = Number(message.room.seats || message.players.length);
         uiInRoom = true;
@@ -557,6 +609,9 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         roomConfig = { ...(roomConfig || {}), ...message.room };
         uiTrack = message.room.track || uiTrack;
         uiLaps = Number(message.room.laps) || uiLaps;
+        if (message.room.mode) uiMode = message.room.mode;
+        if (message.room.timeTarget != null) uiTimeTarget = Number(message.room.timeTarget) || 0;
+        if (message.room.stakeUsdc != null) uiStakeUsdc = Number(message.room.stakeUsdc) || 0;
         publishUi();
         break;
       case 'countdown':
@@ -564,6 +619,8 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         uiCountdownEnds = Number(message.endsAt) || Date.now() + 3000;
         uiTrack = message.track || uiTrack;
         uiLaps = Number(message.laps) || uiLaps;
+        if (message.mode) uiMode = message.mode;
+        if (message.timeTarget != null) uiTimeTarget = Number(message.timeTarget) || 0;
         say('Race starts in ' + Math.ceil((uiCountdownEnds - Date.now()) / 1000) + '...');
         emit('countdown', message);
         break;
@@ -583,9 +640,15 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         // in the lobby still starts with the kart they selected.
         const localKart = syncLocalKart(message.players || uiRoster);
         globalThis.__stkMpStart = { track: message.track, laps: message.laps,
-                                    kart: localKart };
+                                    kart: localKart,
+                                    mode: message.mode || uiMode || 'race',
+                                    timeTarget: Number(message.timeTarget) || uiTimeTarget || 0 };
         globalThis.__stkMpBuf.length = 0;
-        uiStatus = 'Race starting: ' + message.track + ', ' + message.laps + ' laps.';
+        uiMode = message.mode || uiMode || 'race';
+        uiTimeTarget = Number(message.timeTarget) || uiTimeTarget || 0;
+        uiStatus = uiMode === 'lap_trial'
+          ? 'Lap Trial starting: ' + message.track + ' for ' + Math.round(uiTimeTarget / 60) + ' min.'
+          : 'Race starting: ' + message.track + ', ' + message.laps + ' laps.';
         publishUi();
         emit('start', message);
         break;
@@ -600,9 +663,11 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         break;
       case 'results': {
         uiPhase = message.phase || 'RESULTS';
+        uiMode = message.mode || uiMode;
         globalThis.__stkMpResults = (message.results || []).map((r) =>
-          [r.id, r.name, r.time].join(':')).join(',');
-        uiStatus = 'Race finished.';
+          [r.id, r.name, r.time, Number(r.laps) || 0].join(':')).join(',');
+        uiSettlement = settlementText(message.settlement);
+        uiStatus = uiSettlement || 'Race finished.';
         publishUi();
         emit('results', message.results);
         break;
@@ -677,7 +742,9 @@ export function sendState(p, r, v, lap, item = -1) {
 }
 
 export function sendLap(lap, time) { return send({ t: 'lap', lap, time }); }
-export function sendFinish(time) { return send({ t: 'finish', time }); }
+export function sendFinish(time, laps = 0, progress = 0) {
+  return send({ t: 'finish', time, laps, progress });
+}
 
 export function getPlayerId() { return playerId; }
 export function getRoomConfig() { return roomConfig; }

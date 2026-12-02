@@ -7,12 +7,25 @@
 <title>Sol Rally</title>
 <link rel="icon" type="image/png" href="/solrally_64.png">
 <script src="/neon-config.js"></script>
-<script src="/privy-config.js"></script>
-<script src="/db.js?v=109"></script>
+<script src="/privy-config.js?v=1"></script>
+<script>
+  // Arc network for paid multiplayer. Set a deployed escrow address here (or
+  // in a served config script) to enable staked rooms; leaving it empty keeps
+  // free rooms working and refuses staked seats with a clear message.
+  globalThis.__SOLRALLY_ARC_NETWORK =
+    globalThis.__SOLRALLY_ARC_NETWORK || 'testnet';
+  globalThis.__SOLRALLY_STAKES_ADDRESS =
+    globalThis.__SOLRALLY_STAKES_ADDRESS || '';
+</script>
+<script src="/db.js?v=110"></script>
 <script>
   var Module = {
     canvas: "canvas",
     noInitialRun: true,
+    // Install before the runtime starts fetching so JS and WASM stay paired.
+    locateFile: function (path, prefix) {
+      return prefix + path + (path.endsWith('.wasm') ? '?v=137' : '');
+    },
     onRuntimeInitialized: function () {
       globalThis.ready = true;
     }
@@ -51,13 +64,12 @@ Module.SOLRALLY_DATADIR = '/data';
     })();
   }
 </script>
-<script src="/game/solrally.js?v=135"></script>
-    <script src="script.js?v=169" type="module" defer></script>
-    <script src="/seeker.js" type="module" defer></script>
+<script src="/game/solrally.js?v=137"></script>
+    <script src="script.js?v=172" type="module" defer></script>
     <script type="module">
       // No landing UI: this only restores a Privy session and installs the
       // bridge used by the in-game Player Account screen.
-      import { init } from '/privy-auth.js?v=18';
+      import { init } from '/privy-auth.js?v=19';
       init('game');
 
       // The Player Account screen in the game opens the real /login.html UI
@@ -163,7 +175,7 @@ Module.SOLRALLY_DATADIR = '/data';
         const overlay = document.getElementById('account_overlay');
         if (!overlay || !overlay.classList.contains('open')) return;
         globalThis.__solrallyHideAccountOverlay();
-        import('/privy-auth.js?v=18').then(function (m) { m.init('game'); })
+        import('/privy-auth.js?v=19').then(function (m) { m.init('game'); })
                                     .catch(function () {});
         if (globalThis.Module &&
             typeof globalThis.Module._solrallyCloseAccountOverlay === 'function') {
@@ -236,40 +248,16 @@ Module.SOLRALLY_DATADIR = '/data';
         if (!overlay || !grid || !overlay.classList.contains('open')) return;
         const token = ++marketRenderToken;
         try {
-          const store = await import('/kart-store.js?v=5');
+          const store = await import('/kart-store.js?v=7');
           const catalog = await store.ensureCatalog();
-          const access = globalThis.__solrallyKartAccess;
-          if (access && typeof access.refresh === 'function') await access.refresh();
           if (token !== marketRenderToken || !overlay.classList.contains('open')) return;
 
-          const allowed = {};
-          String(globalThis.__solrallyKartAccessBlob || '').split('|').forEach(function (part) {
-            const i = part.indexOf(':');
-            if (i > 0) allowed[part.slice(0, i)] = part.slice(i + 1) === '1';
-          });
-          const privy = globalThis.__solrallyPrivy;
-          const signedIn = privy && typeof privy.isSignedIn === 'function' &&
-            privy.isSignedIn();
-          // Seeker is an alternate wallet source for the same devnet kart
-          // entitlements; Privy stays in charge when a player is signed in.
-          const seeker = globalThis.__solrallySeeker;
-          const seekerAddr = seeker && typeof seeker.address === 'function'
-            ? String(seeker.address() || '') : '';
-          const addr = signedIn && typeof privy.walletAddress === 'function'
-            ? String(privy.walletAddress() || '') : seekerAddr;
-          if (wallet) {
-            const label = seekerAddr && !signedIn ? 'Seeker' : 'Wallet';
-            wallet.textContent = addr
-              ? label + ': ' + addr.slice(0, 6) + '…' + addr.slice(-4) + ' · ' +
-                String(globalThis.__solrallyKartAccessStatus || '')
-              : 'Not signed in · free karts are ready to race';
-          }
+          if (wallet) wallet.textContent = 'Cosmetic garage · every kart is ready to race';
 
           grid.innerHTML = '';
           for (const kart of catalog.karts) {
             const ident = kart.gameIdent || kart.ident;
             const free = !!kart.free;
-            const unlocked = free || allowed[ident] === true;
             const card = document.createElement('div');
             card.className = 'market_kart';
 
@@ -281,37 +269,28 @@ Module.SOLRALLY_DATADIR = '/data';
             title.textContent = kart.name || ident;
 
             const price = document.createElement('p');
-            price.textContent = free ? 'Free to race'
-              : (kart.priceLamports / 1_000_000_000).toFixed(4) + ' SOL';
+            price.textContent = free ? 'Free to race' : 'Cosmetic skin';
 
             const badge = document.createElement('span');
-            badge.className = 'market_status ' +
-              (free ? 'free' : unlocked ? 'unlocked' : 'locked');
-            badge.textContent = free ? 'FREE' : (unlocked ? 'UNLOCKED' : 'LOCKED');
+            badge.className = 'market_status ' + (free ? 'free' : 'unlocked');
+            badge.textContent = free ? 'FREE' : 'READY';
 
             const action = document.createElement('button');
             action.type = 'button';
-            action.className = 'market_action' + (unlocked ? ' ready' : '');
-            action.textContent = unlocked ? 'Ready to race'
-              : (addr ? 'Unlock in game' : 'Sign in in game');
-            if (unlocked) {
-              action.disabled = true;
-            } else {
-              action.addEventListener('click', function () {
-                openKartCheckout(kart);
-              });
-            }
+            action.className = 'market_action ready';
+            action.textContent = 'Ready to race';
+            action.disabled = true;
 
             card.append(img, title, price, badge, action);
             grid.appendChild(card);
           }
-          if (status) status.textContent = String(globalThis.__solrallyKartAccessStatus || '');
+          if (status) status.textContent = 'All karts are available in Choose Kart.';
           marketVersion = globalThis.__solrallyKartAccessVersion || 0;
         } catch (e) {
           if (token !== marketRenderToken || !overlay.classList.contains('open')) return;
-          if (status) status.textContent = 'Could not load kart unlocks: ' +
+          if (status) status.textContent = 'Could not load the kart garage: ' +
             String((e && e.message) || e);
-          if (wallet) wallet.textContent = 'Kart unlocks unavailable';
+          if (wallet) wallet.textContent = 'Kart garage unavailable';
         }
       }
 
@@ -983,19 +962,6 @@ Module.SOLRALLY_DATADIR = '/data';
         color: var(--muted);
         font-size: 12px;
       }
-      #kart_market_seeker {
-        flex: 0 0 auto;
-        padding: 7px 13px;
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-        background-color: var(--surface);
-        color: var(--orange);
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      #kart_market_seeker:hover { background-color: #242424; }
-      #kart_market_seeker:disabled { opacity: 0.6; cursor: default; }
       #kart_market_close {
         flex: 0 0 auto;
         width: 34px;
@@ -1217,14 +1183,13 @@ Module.SOLRALLY_DATADIR = '/data';
             <h2 id="kart_market_title">KART MARKETPLACE</h2>
             <p>Cosmetic unlocks only — every kart has the same speed, acceleration and handling.</p>
           </div>
-          <button id="kart_market_seeker" type="button" title="Connect the wallet on a Solana Seeker device">Connect Seeker</button>
           <button id="kart_market_close" type="button" aria-label="Close kart marketplace">&#10005;</button>
         </div>
-        <div id="kart_market_wallet">Checking kart unlocks…</div>
+        <div id="kart_market_wallet">Loading the garage…</div>
         <div id="kart_market_grid"></div>
         <p id="kart_market_status"></p>
         <div id="kart_market_footer">
-          Sign-in and devnet SOL payment happen in this panel — you stay in the game.
+          Every kart is cosmetic and available from Choose Kart.
         </div>
         <div id="kart_market_checkout" aria-hidden="true">
           <div id="kart_market_checkout_head">

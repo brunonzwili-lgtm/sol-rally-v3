@@ -47,6 +47,7 @@ private:
     GUIEngine::LabelWidget*        m_landing_status;
     GUIEngine::TextBoxWidget*      m_name;
     GUIEngine::TextBoxWidget*      m_code;
+    GUIEngine::SpinnerWidget*      m_entry;
 
     GUIEngine::LabelWidget*        m_browse_status;
     GUIEngine::LabelWidget*        m_browse_detail;
@@ -67,6 +68,9 @@ private:
     GUIEngine::SpinnerWidget*      m_laps;
     GUIEngine::SpinnerWidget*      m_quality;
     GUIEngine::SpinnerWidget*      m_seats;
+    GUIEngine::SpinnerWidget*      m_mode;
+    GUIEngine::SpinnerWidget*      m_time_target;
+    GUIEngine::SpinnerWidget*      m_stake;
     GUIEngine::IconButtonWidget*   m_track_preview;
 
     GUIEngine::LabelWidget*        m_kart_status;

@@ -11,7 +11,8 @@
 // 4. Settings -> Redirects / Domains: allow
 //      http://localhost:8000/login-callback.html
 //    and add http://localhost:8000 as an allowed origin.
-// 5. Wallet settings: enable Solana and Ethereum embedded wallets.
+// 5. Wallet settings: enable Ethereum embedded wallets and add Arc Testnet
+//    (chain 5042002) under Embedded wallets -> Networks.
 //
 // While the appId is empty, the game keeps its existing local email/password
 // sign-in and no Privy code is loaded.
@@ -22,5 +23,5 @@ globalThis.__SOLRALLY_PRIVY = {
   // Privy dashboard under Login methods.
   providers: ['google', 'apple', 'twitter', 'discord'],
   otpMethods: ['email', 'sms'],
-  walletChains: ['solana', 'ethereum']
+  walletChains: ['ethereum']
 };

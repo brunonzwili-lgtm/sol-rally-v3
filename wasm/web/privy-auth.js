@@ -12,7 +12,7 @@ let messageListener = null;
 let currentUser = null;
 let initPromise = null;
 let uiWired = false;
-let solanaProviderCache = { address: '', provider: null };
+let ethereumProviderCache = { address: '', provider: null };
 
 const AUTH_CHANNEL = 'solrally-auth';
 
@@ -181,10 +181,6 @@ function walletsFromUser(user) {
   const out = [];
   if (!sdk || !user) return out;
   try {
-    const w = sdk.getUserEmbeddedSolanaWallet(user);
-    if (w && w.address) out.push({ chain: 'solana', address: w.address });
-  } catch (_) {}
-  try {
     const w = sdk.getUserEmbeddedEthereumWallet(user);
     if (w && w.address) out.push({ chain: 'ethereum', address: w.address });
   } catch (_) {}
@@ -194,7 +190,7 @@ function walletsFromUser(user) {
 export function applyWallets(wallets) {
   const list = Array.isArray(wallets) ? wallets : [];
   globalThis.__solrallyWallets = list;
-  const primary = list.find(function (w) { return w && w.chain === 'solana'; }) || list[0];
+  const primary = list[0];
   globalThis.__solrallyWallet = primary && primary.address ? primary.address : '';
   const api = globalThis.solrallyArkiv;
   if (api && typeof api.setPrivyWallets === 'function') api.setPrivyWallets(list);
@@ -335,34 +331,33 @@ export async function handleCallback() {
   return adoptUser(user, 'Social');
 }
 
-export async function getSolanaSigner() {
+// EIP-1193 provider for the signed-in Privy embedded Ethereum wallet. Arc is
+// an EVM chain, so the same provider signs USDC transfers on Arc testnet or
+// mainnet once the network is enabled for the Privy app.
+export async function getEthereumProvider() {
   const p = await getClient();
   const user = currentUser || await existingUser(p);
   if (!user) throw new Error('Sign in first');
-  const account = sdk.getUserEmbeddedSolanaWallet(user);
-  if (!account || !account.address) throw new Error('Create a Solana wallet first');
-  if (solanaProviderCache.address === account.address && solanaProviderCache.provider) {
-    return solanaProviderCache;
+  const account = sdk.getUserEmbeddedEthereumWallet(user);
+  if (!account || !account.address) throw new Error('Create a wallet first');
+  if (ethereumProviderCache.address === account.address && ethereumProviderCache.provider) {
+    return ethereumProviderCache;
   }
   const entropy = sdk.getEntropyDetailsFromUser(user) || {};
-  const provider = await p.embeddedWallet.getSolanaProvider(
-    account,
-    entropy.entropyId,
-    entropy.entropyIdVerifier
-  );
-  solanaProviderCache = { address: account.address, provider };
-  return solanaProviderCache;
+  const provider = await p.embeddedWallet.getEthereumProvider({
+    wallet: account,
+    entropyId: entropy.entropyId,
+    entropyIdVerifier: entropy.entropyIdVerifier
+  });
+  ethereumProviderCache = { address: account.address, provider };
+  return ethereumProviderCache;
 }
 
 export async function ensureWallets() {
   const p = await getClient();
-  const chains = cfg().walletChains || ['solana', 'ethereum'];
   let user = currentUser || await existingUser(p);
   if (!user) throw new Error('Sign in first');
-  if (chains.indexOf('solana') >= 0 && !walletsFromUser(user).some(function (w) { return w.chain === 'solana'; })) {
-    user = (await p.embeddedWallet.createSolana()).user;
-  }
-  if (chains.indexOf('ethereum') >= 0 && !walletsFromUser(user).some(function (w) { return w.chain === 'ethereum'; })) {
+  if (!walletsFromUser(user).some(function (w) { return w.chain === 'ethereum'; })) {
     user = (await p.embeddedWallet.create({})).user;
   }
   currentUser = user;
@@ -382,7 +377,7 @@ export async function signOutPrivy() {
     // Ignore: local cleanup below is what matters to the game.
   } finally {
     currentUser = null;
-    solanaProviderCache = { address: '', provider: null };
+    ethereumProviderCache = { address: '', provider: null };
     globalThis.__solrallyPrivySignedIn = 0;
     applyWallets([]);
     const store = globalThis.solrallyArkiv;
@@ -444,7 +439,7 @@ globalThis.__solrallyPrivy = {
   sendCode: function (type, value) { return sendCode(type, value); },
   verifyCode: function (type, value, code) { return verifyCode(type, value, code); },
   createWallets: function () { return ensureWallets(); },
-  getSolanaSigner: function () { return getSolanaSigner(); },
+  getEthereumProvider: function () { return getEthereumProvider(); },
   signOut: function () { return signOutPrivy(); },
   isSignedIn: function () { return !!currentUser; },
   walletAddress: function () { return String(globalThis.__solrallyWallet || ''); }

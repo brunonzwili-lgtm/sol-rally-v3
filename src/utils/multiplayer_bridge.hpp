@@ -49,12 +49,17 @@ public:
                              int max_players, const std::string& track,
                              const std::string& quality, int laps,
                              bool auto_start, const std::string& kart,
-                             const std::string& identity);
+                             const std::string& identity,
+                             const std::string& mode = "race",
+                             int time_target = 0, int stake_usdc = 0,
+                             const std::string& entry = "free");
     static void uiJoinRoom(const std::string& code, const std::string& name,
                            const std::string& quality,
-                           const std::string& identity);
+                           const std::string& identity,
+                           const std::string& entry = "free");
     static void uiQuickJoin(const std::string& name, const std::string& quality,
-                            const std::string& identity);
+                            const std::string& identity,
+                            const std::string& entry = "free");
     static void uiJoinSelected(const std::string& code, const std::string& name,
                                const std::string& quality,
                                const std::string& identity);
@@ -99,7 +104,9 @@ private:
     static void publishLocalState();
     static void expireStaleKarts();
 
-    static void startNetworkRace(const std::string& track, int laps);
+    static void startNetworkRace(const std::string& track, int laps,
+                                 const std::string& mode = "race",
+                                 float time_target = 0.0f);
     static void ensureGhostKart(int server_id, const std::string& ident,
                                 const std::string& name, float hue);
 };
