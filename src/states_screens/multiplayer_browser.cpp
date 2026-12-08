@@ -5,6 +5,7 @@
 
 #include "config/player_manager.hpp"
 #include "config/player_profile.hpp"
+#include "config/user_config.hpp"
 #include "states_screens/multiplayer_create.hpp"
 #include "states_screens/multiplayer_kart_selection.hpp"
 #include "states_screens/multiplayer_room.hpp"
@@ -105,11 +106,10 @@ void MultiplayerBrowser::joinCode(const std::string& code)
     if (player.empty()) player = "RACER";
     MultiplayerBridge::uiJoin(code, player, "low");
 
-    // Pick a kart before entering the lobby, so the race uses it.
-    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
-    selection->setMultiplayer(false);
-    selection->setFromOverworld(false);
-    selection->push();
+    // Multiplayer karts are cosmetic; enter the lobby with the default kart
+    // instead of opening the interactive picker.
+    MultiplayerBridge::setLocalKart(UserConfigParams::m_default_kart);
+    MultiplayerRoom::getShared()->push();
 }
 
 // ---------------------------------------------------------------------------

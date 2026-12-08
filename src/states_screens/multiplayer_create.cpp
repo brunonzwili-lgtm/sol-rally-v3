@@ -4,6 +4,7 @@
 
 #include "config/player_manager.hpp"
 #include "config/player_profile.hpp"
+#include "config/user_config.hpp"
 #include "states_screens/multiplayer_kart_selection.hpp"
 #include "states_screens/multiplayer_room.hpp"
 #include "states_screens/state_manager.hpp"
@@ -86,12 +87,11 @@ void MultiplayerCreate::onUpdate(float dt)
     if (!m_waiting) return;
     if (!MultiplayerBridge::roomUiInRoom()) return;
 
-    // The Worker assigned a code. Choose a kart, then enter the lobby.
+    // The Worker assigned a code. Enter the lobby with the default kart;
+    // multiplayer karts are cosmetic, so no interactive picker is needed.
     m_waiting = false;
-    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
-    selection->setMultiplayer(false);
-    selection->setFromOverworld(false);
-    StateManager::get()->replaceTopMostScreen(selection);
+    MultiplayerBridge::setLocalKart(UserConfigParams::m_default_kart);
+    MultiplayerRoom::getShared()->push();
 }
 
 // ---------------------------------------------------------------------------
