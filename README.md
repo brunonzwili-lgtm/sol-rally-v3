@@ -578,6 +578,10 @@ The room screen lets you set your name, choose a free or staked entry, create a 
 
 A room runs either a normal lap race or a simultaneous **Lap Trial**. In Lap Trial every player starts together, races the same track until the room's time target expires, and the leaderboard ranks by completed laps, then distance down the track. In a staked room, staked seats share 1st 50% / 2nd 30% / 3rd 20% of the pot; free entrants keep their finishing position but never receive money.
 
+Create Room opens a small wizard: **Step 1 of 3** enter the room name (with **Public room** and **Auto-start** options), **Step 2 of 3** pick a track plus laps / seats / texture quality, **Step 3 of 3** choose the mode (Race or Lap Trial) and difficulty (time target or laps) / USDC stake. **Create Room** advances through the steps; **Back** steps back one step (step 1 falls back to the multiplayer home screen).
+
+After the last step the host proceeds to the kart selection step and the room is created on confirm; joining players skip the wizard and go straight to the kart step.
+
 Create Room selectors have visible left/right arrows: choose a loaded track and either **Race** (set laps) or **Lap Trial** (set 1–15 minutes, default 3). The unrelated laps/minutes control is disabled for the selected mode, including when returning to the form.
 
 Quick Jump, room creation and joining run the singleplayer-style kart

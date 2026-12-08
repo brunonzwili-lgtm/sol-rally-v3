@@ -78,6 +78,7 @@ MultiplayerLobby::MultiplayerLobby() : Screen("multiplayer_lobby.stkgui")
     m_pending = PENDING_NONE;
     m_last_in_room = false;
     m_last_phase = "";
+    m_create_step = 0;
     m_text_colors_overridden = false;
 
     // GUIEngine::switchToScreen() only shows registered screens.
@@ -858,6 +859,46 @@ void MultiplayerLobby::proceedAfterKartChoice(const std::string& kart)
 }   // proceedAfterKartChoice
 
 // ---------------------------------------------------------------------------
+void MultiplayerLobby::setCreateStep(int step)
+{
+    m_create_step = step;
+
+    const auto setW = [](GUIEngine::Widget* w, bool v) { if (w != NULL) w->setVisible(v); };
+    const bool in_create = (m_view == VIEW_CREATE);
+    const bool lap_trial = (m_mode != NULL && m_mode->getValue() == 1);
+
+    if (in_create)
+    {
+        // Shared create-screen chrome.
+        setW(m_create_status, true);
+        setW(getWidget<GUIEngine::ButtonWidget>("create_go"), true);
+        setW(getWidget<GUIEngine::ButtonWidget>("create_back"), true);
+    }
+
+    // Step 0: room name.
+    setW(m_room_name, in_create && step == 0);
+    setW(m_is_public, in_create && step == 0);
+    setW(m_auto_start, in_create && step == 0);
+
+    // Step 1: tracks (name done; laps / seats / quality are track-level).
+    setW(m_track, in_create && step == 1);
+    setW(m_laps, in_create && step == 1);
+    setW(m_seats, in_create && step == 1);
+    setW(m_quality, in_create && step == 1);
+    setW(m_track_preview, in_create && step == 1);
+
+    // Step 2: mode / difficulty.
+    setW(m_mode, in_create && step == 2);
+    setW(m_time_target, in_create && step == 2 && lap_trial);
+    setW(m_stake, in_create && step == 2);
+    setW(m_laps, in_create && step == 2 && !lap_trial);
+
+    if (step == 0) setStatus("Step 1 of 3: enter the room name");
+    else if (step == 1) setStatus("Step 2 of 3: choose a track");
+    else if (step == 2) setStatus("Step 3 of 3: choose mode / difficulty");
+}   // setCreateStep
+
+// ---------------------------------------------------------------------------
 void MultiplayerLobby::runPending()
 {
     std::string kart = m_karts != NULL
@@ -890,22 +931,48 @@ void MultiplayerLobby::eventCallback(GUIEngine::Widget* /*widget*/,
     }
     else if (name == "create_room")
     {
-        // Landing action opens the room configuration sub-view first. The host
-        // supplies the name; nothing is prefilled on their behalf.
+        // Landing action opens the room configuration wizard. Step 0: the room
+        // name. Nothing is prefilled on the host's behalf.
         setView(VIEW_CREATE);
+        setCreateStep(0);
+    }
+    else if (name == "create_back")
+    {
+        // Step backwards through the create wizard; step 0 falls back to the
+        // multiplayer landing.
+        if (m_create_step > 0)
+        {
+            m_create_step--;
+            setCreateStep(m_create_step);
+        }
+        else
+        {
+            setView(VIEW_LANDING);
+        }
     }
     else if (name == "create_go")
     {
-        const std::string room_name = enteredRoomName();
-        if (room_name.empty())
+        if (m_create_step == 0)
         {
-            setStatus("Enter a room name before creating.");
-            return;
+            const std::string room_name = enteredRoomName();
+            if (room_name.empty())
+            {
+                setStatus("Enter a room name before creating.");
+                return;
+            }
+            m_create_step = 1;
+            setCreateStep(1);
         }
-        if (m_room_name != NULL)
-            m_room_name->setText(StringUtils::toWString(room_name));
-        // Config done -> pick a kart -> create the room.
-        chooseKartThen(PENDING_CREATE);
+        else if (m_create_step == 1)
+        {
+            m_create_step = 2;
+            setCreateStep(2);
+        }
+        else if (m_create_step == 2)
+        {
+            // Config done -> pick a kart -> create the room.
+            chooseKartThen(PENDING_CREATE);
+        }
     }
     else if (name == "browse_rooms")
     {

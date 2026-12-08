@@ -1001,6 +1001,16 @@ void KartSelectionScreen::updateKartWidgetModel(int widget_id,
         {
             const KartModel &kart_model = kp->getMasterKartModel();
 
+            if (kart_model.getModel() == NULL)
+            {
+                // Unloaded kart model: keep the preview empty instead of
+                // clearing and then failing to add anything into the model
+                // list (which the model view widget no longer tolerates).
+                Log::warn("KartSelectionScreen", "Kart '%s' has no model loaded",
+                          selection.c_str());
+                return;
+            }
+
             float scale = 35.0f;
             if (kart_model.getLength() > 1.45f)
             {

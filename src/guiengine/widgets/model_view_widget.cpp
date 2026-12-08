@@ -176,6 +176,13 @@ void ModelViewWidget::update(float delta)
 #ifdef SERVER_ONLY 
     return;
 #else
+    // Nothing to display yet (e.g. a kart model that failed to load): bail out
+    // instead of dereferencing an empty model list or null scene nodes.
+    if (m_models.size() == 0)
+    {
+        return;
+    }
+
     if (m_render_target == NULL)
     {
         std::string name = "model view ";
@@ -186,7 +193,14 @@ void ModelViewWidget::update(float delta)
     if (m_rtt_main_node == NULL)
     {
         setupRTTScene();
-    }    
+    }
+
+    // setupRTTScene() gives up when there is nothing to show; never touch the
+    // scene graph through a null node or render target.
+    if (m_rtt_main_node == NULL || m_render_target == NULL || m_camera == NULL)
+    {
+        return;
+    }
 
     m_rtt_main_node->setRotation(core::vector3df(0.0f, m_angle, 0.0f));
 
@@ -206,6 +220,14 @@ void ModelViewWidget::update(float delta)
 void ModelViewWidget::setupRTTScene()
 {
 #ifndef SERVER_ONLY
+    // Nothing to display (e.g. a kart model that failed to load): leave the
+    // scene graph untouched instead of indexing into an empty model list.
+    if (m_models.size() == 0)
+    {
+        m_rtt_main_node = NULL;
+        return;
+    }
+
     irr_driver->suppressSkyBox();
 
     if (m_rtt_main_node != NULL) m_rtt_main_node->remove();

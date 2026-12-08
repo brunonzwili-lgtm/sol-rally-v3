@@ -99,6 +99,7 @@ private:
     std::string                    m_last_status;
     bool                           m_last_in_room;
     std::string                    m_last_phase;
+    int                            m_create_step;
 
     static const int TEXT_COLOR_COUNT = 5;
     irr::video::SColor             m_old_text_colors[TEXT_COLOR_COUNT];
@@ -157,6 +158,9 @@ public:
 
     /** Continue a create/join once the kart was chosen (auto/default kart). */
     void proceedAfterKartChoice(const std::string& kart);
+
+    /** Drive the create-room wizard step (0 name, 1 tracks, 2 mode/difficulty). */
+    void setCreateStep(int step);
 };   // MultiplayerLobby
 
 #endif
