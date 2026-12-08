@@ -556,8 +556,17 @@ let poll_runtime_interval = setInterval(() => {
   document.body.appendChild(toast);
 
   function sanitizeStatus(s) {
+    if (/^Recorded on Neon/i.test(s) && /Tx\s+guest-/i.test(s)) {
+      return "Lap not saved - sign in with a nickname to post a record";
+    }
+    const queued = /^Recorded on Neon:\s*(.*?)\s*\/\s*(.*?)\.\s*Tx\s+local-\d+\.\.\.$/i
+      .exec(s);
+    if (queued) {
+      return "Leaderboard unreachable - " + queued[1] + " / " + queued[2] +
+        " saved in this browser, retrying";
+    }
     if (/^Recorded on Neon/i.test(s) && /Tx\s+local-/i.test(s)) {
-      return s.replace(/^Recorded on Neon/i, "Neon unavailable - lap queued for retry");
+      return "Leaderboard unreachable - lap saved in this browser, retrying";
     }
     return s;
   }

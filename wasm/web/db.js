@@ -514,7 +514,12 @@ globalThis.refreshLeaderboardUI = function(track) {
     const left = [];
     return ob.reduce(function (chain, item) {
       return chain.then(function () {
-        return insertRow(item.row, item.player).then(function () { sent++; }, function () { left.push(item); });
+        return insertRow(item.row, item.player).then(function () { sent++; }, function (e) {
+          const status = Number((e && e.status) || 0);
+          // Drop rejects (a guest name cannot become valid by retrying);
+          // keep real outages in the queue.
+          if (!(status >= 400 && status < 500)) left.push(item);
+        });
       });
     }, Promise.resolve()).then(function () {
       saveOutbox(left);
@@ -555,7 +560,15 @@ globalThis.refreshLeaderboardUI = function(track) {
       })
       .catch(function (e) {
         trace.error = String((e && e.message) || e).slice(0, 200);
-        console.warn('Neon submit failed, queued for retry:', e);
+        const status = Number((e && e.status) || 0);
+        if (status >= 400 && status < 500) {
+          // A rejection (for example "guest") is not an outage: retrying the
+          // same payload would fail again, so do not fill the outbox with it.
+          trace.outcome = 'rejected';
+          logSubmit(trace);
+          return { txHash: 'guest-' + Date.now(), player: player, track: row.track, lapTimeMs: row.lapTimeMs };
+        }
+        console.warn('Leaderboard unreachable, queued for retry:', e);
         queueLocal(row, player, r.finishedAt);
         return { txHash: 'local-' + Date.now(), player: player, track: row.track, lapTimeMs: row.lapTimeMs };
       });

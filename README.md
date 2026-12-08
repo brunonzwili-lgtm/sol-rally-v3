@@ -99,7 +99,7 @@ The complete raw asset pack (karts, tracks, music, textures) and build outputs a
 | Simultaneous Lap Trial rooms | Implemented; timed rooms rank by laps then distance |
 | Cloudflare Worker room service | Deployed and working; source kept in `multiplayer/` |
 | Online leaderboard backed by Neon Postgres | Working |
-| Guest lap recording | Working; guest laps are stored but hidden from the public board |
+| Guest lap recording | Rejected with a "set a nickname" notice; guest rows are never stored |
 | Byte Arena agent adapter | Local only; not uploaded to Byte or deployed |
 | Custom kart/character **geometry** | Not implemented; shipped karts are texture reskins on existing models |
 
@@ -161,7 +161,7 @@ In one line: **C++/Irrlicht → Emscripten/WASM → vanilla JS static site**, wi
 - The game has been played end to end in two browser tabs at the same time: room created, second player joined, both readied, host started, both entered the same track, and remote kart state was received.
 - Quality is now fixed to the single shipped pack, so a tier mismatch can no longer occur.
 - The leaderboard and accounts run through same-origin `/api` functions once `NEON_CONN` is set; without it the game falls back to local storage.
-- The current cache version is `169` in `wasm/web/script.js` (with `?v=169` on asset chunks). Loader versions: `script.js?v=189`, `multiplayer.js?v=126`, `db.js?v=115`, `privy-auth.js?v=21`, `privy-login.js?v=15`, `privy-config.js?v=2`, and `solrally.js?v=152` (with `solrally.wasm`; both are served `no-store`, so the engine pair always matches). Comments are stripped from the browser-served JavaScript and inline scripts to limit what a visitor can read in DevTools. Dev overrides (`wasm/web/game/dev_assets.json`) can be applied locally for fast GUI iteration; repack after changing packed assets.
+- The current cache version is `169` in `wasm/web/script.js` (with `?v=169` on asset chunks). Loader versions: `script.js?v=192`, `multiplayer.js?v=126`, `db.js?v=117`, `privy-auth.js?v=21`, `privy-login.js?v=15`, `privy-config.js?v=2`, and `solrally.js?v=152` (with `solrally.wasm`; both are served `no-store`, so the engine pair always matches). Comments are stripped from the browser-served JavaScript and inline scripts to limit what a visitor can read in DevTools. Dev overrides (`wasm/web/game/dev_assets.json`) can be applied locally for fast GUI iteration; repack after changing packed assets.
 - The Arc staking escrow lives in `arc/` and targets testnet chain `5042002`; it is not deployed, so staked rooms report a clear "not live yet" message while free rooms keep working.
 - Privy uses an Ethereum embedded wallet only. The Privy dashboard still needs **Arc Testnet (5042002)** enabled before the embedded wallet can sign Arc transactions.
 - The live site is `https://arcrally.fun` (aliases: `https://solrally.vercel.app`, `https://stk-code-wasm.vercel.app`), deployed from `wasm/web` with its own `vercel.json` so COOP/COEP apply.
@@ -355,8 +355,11 @@ printf '%s' 'postgresql://<user>:<password>@<host>/<database>?sslmode=require' \
 
 Add the same variable for Preview/Development if you deploy from those
 environments. Without it the site still runs and falls back to `localStorage`.
-The local Python server has no functions, so database features are local-only
-there; use `vercel dev --cwd wasm/web` when you need to exercise the API routes.
+The local Python server (`wasm/run_server.py`) forwards every `/api/*` request
+to the deployed functions, so a local review reads and writes the real
+leaderboard; set `SOLRALLY_API_ORIGIN` to point it at another deployment.
+`vercel dev --cwd wasm/web` still works when you want the functions to run on
+your machine with a local `NEON_CONN`.
 
 ---
 
@@ -642,7 +645,9 @@ Byte only accepts a public HTTPS origin and an upload token from `/games`, so th
 - Each board shows one row per player: their fastest lap on that track and mode. Playing again only replaces the row when the new time is better.
 - Records with a zero lap time are not displayed.
 - The engine now submits the kart display name (`Kiki`, not `newkart4`). `wasm/web/lib/karts.js` maps the old idents on every write and read as well, so a cached old client cannot put internal names back into the table.
-- Guest laps are recorded, but filtered out of the public leaderboard display.
+- A lap whose player name is a guest/empty value is rejected by the API and is
+  not stored; the in-game notice asks the player to set a nickname instead of
+  pretending the database is down.
 - If the API is unreachable, writes are queued in `localStorage` and retried.
 - Local development through `vercel dev` uses the same API routes as production.
 - The public build relays registration, sign-in (Neon Auth) and all database
