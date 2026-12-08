@@ -87,11 +87,12 @@ void MultiplayerCreate::onUpdate(float dt)
     if (!m_waiting) return;
     if (!MultiplayerBridge::roomUiInRoom()) return;
 
-    // The Worker assigned a code. Enter the lobby with the default kart;
-    // multiplayer karts are cosmetic, so no interactive picker is needed.
+    // The Worker assigned a code. Choose a kart, then enter the lobby.
     m_waiting = false;
-    MultiplayerBridge::setLocalKart(UserConfigParams::m_default_kart);
-    MultiplayerRoom::getShared()->push();
+    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
+    selection->setMultiplayer(false);
+    selection->setFromOverworld(false);
+    StateManager::get()->replaceTopMostScreen(selection);
 }
 
 // ---------------------------------------------------------------------------

@@ -792,11 +792,14 @@ void MultiplayerLobby::chooseKartThen(Pending action, const std::string& code)
     m_pending = action;
     m_pending_code = code;
     refreshKartLocks();
-    // Multiplayer kart choice is automatic: karts are cosmetic, so enter the
-    // lobby (or create/join the room) with the default kart instead of opening
-    // the interactive picker that can wedge on kart selection.
-    MultiplayerBridge::setLocalKart(UserConfigParams::m_default_kart);
-    proceedAfterKartChoice(UserConfigParams::m_default_kart);
+    // Kart choice now runs through the singleplayer-style kart picker. The
+    // lobby's own kart view (and its "pick a kart, then confirm" step) is no
+    // longer part of the flow; after the picker confirms we continue with the
+    // auto/default kart.
+    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
+    selection->setMultiplayer(false);
+    selection->setFromOverworld(false);
+    selection->push();
 }   // chooseKartThen
 
 // ---------------------------------------------------------------------------

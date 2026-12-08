@@ -106,10 +106,11 @@ void MultiplayerBrowser::joinCode(const std::string& code)
     if (player.empty()) player = "RACER";
     MultiplayerBridge::uiJoin(code, player, "low");
 
-    // Multiplayer karts are cosmetic; enter the lobby with the default kart
-    // instead of opening the interactive picker.
-    MultiplayerBridge::setLocalKart(UserConfigParams::m_default_kart);
-    MultiplayerRoom::getShared()->push();
+    // Pick a kart before entering the lobby, so the race uses it.
+    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
+    selection->setMultiplayer(false);
+    selection->setFromOverworld(false);
+    selection->push();
 }
 
 // ---------------------------------------------------------------------------
