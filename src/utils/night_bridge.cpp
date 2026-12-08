@@ -24,9 +24,6 @@
 #include "utils/account_store.hpp"
 #include "utils/string_utils.hpp"
 
-#include <map>
-#include <sstream>
-
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -38,11 +35,6 @@ static char s_line_buf[32768] = {0};
 static char s_status_buf[2048] = {0};
 static char s_nick_buf[1024] = {0};
 static char s_addr_buf[1024] = {0};
-static char s_kart_access_buf[4096] = {0};
-static char s_kart_status_buf[1024] = {0};
-static std::map<std::string, bool> s_kart_access;
-static std::string s_kart_access_status;
-static int s_kart_access_version = -1;
 
 // The race waiting to be submitted. Held here rather than in JS because it is
 // produced by the race and consumed by a screen the player may not open for
@@ -51,6 +43,7 @@ static std::string s_race_track;
 static std::string s_race_track_id;
 static std::string s_race_kart;
 static std::string s_race_player;
+static std::string s_race_mode;
 static float        s_race_lap_ms = 0.0f;
 static bool         s_race_valid  = false;
 
@@ -157,28 +150,6 @@ void NightBridge::hidePlayerAccountOverlay()
     });
 #endif
 }   // hidePlayerAccountOverlay
-
-// ---------------------------------------------------------------------------
-void NightBridge::showKartMarketOverlay()
-{
-#ifdef __EMSCRIPTEN__
-    EM_ASM({
-        if (globalThis.__solrallyShowKartMarket)
-            globalThis.__solrallyShowKartMarket();
-    });
-#endif
-}   // showKartMarketOverlay
-
-// ---------------------------------------------------------------------------
-void NightBridge::hideKartMarketOverlay()
-{
-#ifdef __EMSCRIPTEN__
-    EM_ASM({
-        if (globalThis.__solrallyHideKartMarket)
-            globalThis.__solrallyHideKartMarket();
-    });
-#endif
-}   // hideKartMarketOverlay
 
 // ---------------------------------------------------------------------------
 // Privy calls all go through one tiny global installed by privy-auth.js. The
@@ -304,77 +275,6 @@ std::string NightBridge::privyWalletAddress()
 }   // privyWalletAddress
 
 // ---------------------------------------------------------------------------
-void NightBridge::refreshKartAccess()
-{
-#ifdef __EMSCRIPTEN__
-    EM_ASM({
-        const api = globalThis.__solrallyKartAccess;
-        if (api && typeof api.refresh === 'function')
-            api.refresh().catch(function () {});
-    });
-#endif
-}   // refreshKartAccess
-
-// ---------------------------------------------------------------------------
-bool NightBridge::pollKartAccess(std::string &out)
-{
-#ifdef __EMSCRIPTEN__
-    const int version = EM_ASM_INT({ return globalThis.__solrallyKartAccessVersion || 0; });
-    if (version == s_kart_access_version) return false;
-    s_kart_access_version = version;
-
-    EM_ASM({
-        const buf = $0;
-        const txt = globalThis.__solrallyKartAccessBlob || '';
-        const enc = new TextEncoder();
-        for (let i = 0; i < 4096; i++) HEAPU8[buf + i] = 0;
-        HEAPU8.set(enc.encode(txt), buf);
-    }, (int)s_kart_access_buf);
-
-    EM_ASM({
-        const buf = $0;
-        const txt = globalThis.__solrallyKartAccessStatus || '';
-        const enc = new TextEncoder();
-        for (let i = 0; i < 1024; i++) HEAPU8[buf + i] = 0;
-        HEAPU8.set(enc.encode(txt), buf);
-    }, (int)s_kart_status_buf);
-
-    out = std::string(s_kart_access_buf);
-    s_kart_access_status = std::string(s_kart_status_buf);
-    s_kart_access.clear();
-
-    std::istringstream rows(out);
-    std::string row;
-    while (std::getline(rows, row, '|'))
-    {
-        const size_t split = row.rfind(':');
-        if (split == std::string::npos || split == 0 ||
-            split + 1 >= row.size()) continue;
-        const std::string ident = row.substr(0, split);
-        s_kart_access[ident] = row.substr(split + 1) == "1";
-    }
-    return true;
-#else
-    (void)out;
-    return false;
-#endif
-}   // pollKartAccess
-
-// ---------------------------------------------------------------------------
-bool NightBridge::isKartUnlocked(const std::string &ident)
-{
-    if (ident.empty()) return false;
-    std::map<std::string, bool>::const_iterator it = s_kart_access.find(ident);
-    return it != s_kart_access.end() && it->second;
-}   // isKartUnlocked
-
-// ---------------------------------------------------------------------------
-std::string NightBridge::kartAccessStatus()
-{
-    return s_kart_access_status;
-}   // kartAccessStatus
-
-// ---------------------------------------------------------------------------
 bool NightBridge::pollStatus(std::string &out)
 {
 #ifdef __EMSCRIPTEN__
@@ -400,25 +300,42 @@ bool NightBridge::pollStatus(std::string &out)
 }   // pollStatus
 
 // ---------------------------------------------------------------------------
-bool NightBridge::pollLeaderboard(std::string &out)
+bool NightBridge::pollLeaderboard(std::string &out,
+                                  const std::string &track_id,
+                                  const std::string &mode)
 {
 #ifdef __EMSCRIPTEN__
-    // Issue a query only when none is in flight. Without this guard every
-    // poll would stack another RPC round trip on the same leaderboard.
+    // A request is keyed by track+mode. Re-polling the same key while it is
+    // in flight is a no-op; a different key supersedes it, so a stale reply
+    // cannot paint the previous board after the player changes mode or track.
     EM_ASM({
-        if (globalThis.__solrallyLinesPending) return;
-        globalThis.__solrallyLinesPending = 1;
+        const api = globalThis.solrallyArkiv;
         const buf = $0;
+        const key = api
+            ? api.readCString($1) + '|' + api.readCString($2)
+            : '|';
+        if (globalThis.__solrallyLinesPending &&
+            globalThis.__solrallyLinesKey === key) return;
+        const seq = (globalThis.__solrallyLinesSeq || 0) + 1;
+        if (globalThis.__solrallyLinesKey !== key)
+            globalThis.__solrallyLinesReady = 0;
+        globalThis.__solrallyLinesSeq = seq;
+        globalThis.__solrallyLinesKey = key;
+        globalThis.__solrallyLinesPending = seq;
         const put = function (txt) {
+            if (globalThis.__solrallyLinesSeq !== seq) return;
             globalThis.__solrallyLinesPending = 0;
             const enc = new TextEncoder();
             for (let i = 0; i < 32768; i++) HEAPU8[buf + i] = 0;
             HEAPU8.set(enc.encode(txt), buf);
             globalThis.__solrallyLinesReady = 1;
         };
-        if (!globalThis.solrallyArkiv) { put('__ERROR__ Neon module not loaded'); return; }
-        globalThis.solrallyArkiv.leaderboardLines().then(put).catch(function (e) { put('__ERROR__ ' + String(e).slice(0, 120)); });
-    }, (int)s_line_buf);
+        if (!api) { put('__ERROR__ Neon module not loaded'); return; }
+        api.leaderboardLines(
+                api.readCString($1),
+                api.readCString($2))
+            .then(put).catch(function (e) { put('__ERROR__ ' + String(e).slice(0, 120)); });
+    }, (int)s_line_buf, (int)track_id.c_str(), (int)mode.c_str());
 
     if (!(bool)EM_ASM_INT({ return globalThis.__solrallyLinesReady ? 1 : 0; }))
         return false;   // still in flight; try again next poll
@@ -437,13 +354,15 @@ void NightBridge::publishRaceResult(const std::string &track,
                                     const std::string &track_id,
                                     const std::string &kart,
                                     const std::string &player,
-                                    float                lap_time_ms)
+                                    float                lap_time_ms,
+                                    const std::string &mode)
 {
     s_race_track    = track;
     s_race_track_id = track_id;
     s_race_kart     = kart;
     s_race_player   = player;
     s_race_lap_ms   = lap_time_ms;
+    s_race_mode     = mode;
     s_race_valid    = true;
 }   // publishRaceResult
 
@@ -485,7 +404,7 @@ void NightBridge::submitRaceResult()
             track: api.readCString($0),
             kart: api.readCString($1),
             player: api.readCString($4),
-            mode: 'Race',
+            mode: api.readCString($5),
             position: 1,
             lapTimeMs: $3,
             finishedAt: new Date().toISOString()
@@ -509,7 +428,7 @@ void NightBridge::submitRaceResult()
         });
     }, (int)s_race_track.c_str(), (int)s_race_kart.c_str(),
        (int)s_race_track_id.c_str(), (double)s_race_lap_ms,
-       (int)s_race_player.c_str());
+       (int)s_race_player.c_str(), (int)s_race_mode.c_str());
 #endif
 }   // submitRaceResult
 

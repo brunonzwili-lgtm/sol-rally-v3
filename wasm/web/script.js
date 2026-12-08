@@ -1,19 +1,30 @@
 import pako from "https://cdn.jsdelivr.net/npm/pako@2.1.0/+esm";
-import * as mp from "./multiplayer.js?v=115";
+import * as mp from "./multiplayer.js?v=126";
 
 let db = null;
 let db_name = "stk_db_v4";
 let store_name = "stk_store";
 let idbfs_mount = null;
-// Bump whenever the packed assets change: the browser caches the unpacked
-// tarball in IndexedDB under this version, so without a bump a stale copy
-// keeps being reused and asset edits never appear.
-let data_version = 154;
-// index.html versions the engine separately so a rebuild does not invalidate
-// the packed asset cache in IndexedDB.
 
-// Local preview helper: /?track=abyss launches straight into that track.
-// Without the query parameter the game starts normally.
+let data_version = 169;
+
+const self_version = new URL(import.meta.url).searchParams.get("v") || "0";
+function heal_stale_engine(message) {
+  const text = String((message && message.message) || message || "");
+  if (!/EM_ASM|out of sync|in sync/i.test(text)) return false;
+  const flag = "solrally_engine_reload_" + self_version;
+  try {
+    if (sessionStorage.getItem(flag)) return false;
+    sessionStorage.setItem(flag, "1");
+  } catch (e) {
+    return false;
+  }
+  status_text.textContent = "A new version is available - reloading...";
+  try { sessionStorage.setItem("solrally_autostart", "1"); } catch (e) {}
+  setTimeout(function () { location.reload(); }, 150);
+  return true;
+}
+
 function launchArgsFromURL() {
   const track = new URLSearchParams(location.search).get("track");
   if (!track) return [];
@@ -25,7 +36,6 @@ let status_text = document.getElementById("status_text");
 let info_container = document.getElementById("info_container");
 let landing_stack = document.getElementById("landing_stack");
 let bg_video = document.getElementById("bg_video");
-let quality_select = document.getElementById("quality_select");
 let reset_button = document.getElementById("reset_button");
 
 let syncing_fs = false;
@@ -61,10 +71,7 @@ function request_async(request) {
 }
 
 async function delete_db() {
-  // Do NOT use indexedDB.deleteDatabase() here: it never resolves while any
-  // other tab holds a connection to the same database, which left the page
-  // stuck on "Loading game files..." forever. Clearing the object store
-  // works with a normal transaction and cannot be blocked that way.
+
   let store = await load_store();
   await new Promise((resolve, reject) => {
     let request = store.clear();
@@ -99,7 +106,7 @@ async function read_db_chunks(key) {
   let {size, chunk_count} = await read_db(key);
   let offset = 0;
   let array = new Uint8Array(size);
-  
+
   for (let i = 0; i < chunk_count; i++) {
     let chunk_array = await read_db(key + "." + i);
     array.set(chunk_array, offset);
@@ -130,8 +137,7 @@ async function download_chunks(url) {
   let base_url = path.join("/");
 
   status_text.textContent = `Downloading manifest for ${filename}...`;
-  // Cache-bust the manifest: a CDN-cached copy from a previous pack would
-  // declare the wrong byte count and fail the download.
+
   let r1 = await fetch(url + ".manifest?t=" + Date.now(), { cache: "no-store" });
   let manifest = (await r1.text()).split("\n");
   let size = parseInt(manifest.shift());
@@ -148,8 +154,6 @@ async function download_chunks(url) {
     let mb_total = Math.floor(size / (1024 ** 2))
     status_text.textContent = `Downloading ${filename}... (chunk ${current_chunk}/${chunk_count}, ${mb_progress}/${mb_total}MiB)`;
 
-    // Version chunk URLs so a new pack never collides with cached chunks
-    // from a previous pack (same filenames, different bytes).
     let r2 = await fetch(base_url + "/" + chunk + "?v=" + data_version);
     if (!r2.ok)
       throw new Error(`Failed to download ${chunk}: HTTP ${r2.status}`);
@@ -158,7 +162,7 @@ async function download_chunks(url) {
     if (offset + chunk_array.length > size)
       throw new Error(`${chunk} overruns the size declared in the manifest`);
     array.set(chunk_array, offset);
-    offset += chunk_array.length;  
+    offset += chunk_array.length;
     current_chunk++;
   }
 
@@ -169,7 +173,7 @@ async function download_chunks(url) {
 }
 
 async function extract_tar(url, fs_path, use_cache = false) {
-  //download tar file from server and decompress
+
   let decompressed;
   let filename = url.split("/").pop();
   console.log("extract_tar: start", filename);
@@ -188,7 +192,6 @@ async function extract_tar(url, fs_path, use_cache = false) {
   }
   console.log("extract_tar: decompressed, size =", decompressed.length);
 
-  //read the tar file and add to emscripten's fs
   status_text.textContent = `Extracting ${filename}...`;
   let files = untar(decompressed);
   decompressed = null;
@@ -215,8 +218,7 @@ async function extract_tar(url, fs_path, use_cache = false) {
 }
 
 function untar(data) {
-  // Minimal tar reader for the ustar/pax archives produced by pack_assets.sh.
-  // js-untar was unusably slow on these archives and choked on pax headers.
+
   let view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let base = data.byteOffset;
 
@@ -240,7 +242,7 @@ function untar(data) {
   let global_path = null;
 
   while (pos + 512 <= data.byteLength) {
-    if (view.getUint32(pos, true) === 0) break;  // end-of-archive marker
+    if (view.getUint32(pos, true) === 0) break;
 
     let name = read_str(pos, 100);
     let size = read_octal(pos + 124, 12);
@@ -248,7 +250,7 @@ function untar(data) {
     let prefix = read_str(pos + 345, 155);
 
     if (type === "x" || type === "g") {
-      // extended header: records are "<len> <key>=<value>\n"
+
       let p = pos + 512;
       let end = pos + 512 + size;
       let rec_path = null;
@@ -281,13 +283,13 @@ function untar(data) {
 }
 
 async function load_data() {
-  //check if we need to update the assets bundle
+
   if (!await check_db("/version") || !(await read_db("/version") == data_version)) {
     await delete_db();
     await write_db("/version", data_version);
   }
 
-  let quality = quality_select.value;
+  const quality = "low";
   let data_url = `game/data_${quality}.tar.gz`;
   console.log("load_data: quality =", quality, "url =", data_url);
   await extract_tar(data_url, "/data", true);
@@ -295,10 +297,6 @@ async function load_data() {
   console.log("load_data: extraction complete");
 }
 
-// Local-only fast preview: overwrite individual loose assets from
-// game/dev_assets.json after the cached tar is unpacked. This avoids
-// repacking and re-downloading a 120MB texture pack for every GUI tweak.
-// It is inert on the deployed site unless ?devpatch=1 is present.
 async function apply_dev_assets(quality) {
   const local = location.hostname === "127.0.0.1" || location.hostname === "localhost";
   const forced = new URLSearchParams(location.search).has("devpatch");
@@ -355,9 +353,7 @@ function sync_idbfs(populate = false) {
 }
 
 function wait_for_frame() {
-  // A backgrounded tab may never fire requestAnimationFrame. That would stall
-  // a race started by a room event while the player is on another tab, so
-  // fall back to a short timer.
+
   return new Promise((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
@@ -367,9 +363,9 @@ function wait_for_frame() {
 }
 
 function set_websocket_url(url) {
-  if (typeof Module.websocket === "undefined") 
+  if (typeof Module.websocket === "undefined")
     Module.websocket = {};
-  if (typeof SOCKFS.websocketArgs !== "undefined") 
+  if (typeof SOCKFS.websocketArgs !== "undefined")
     SOCKFS.websocketArgs.url = url;
   Module.websocket.url = url;
 }
@@ -380,103 +376,29 @@ async function load_config() {
   globalThis.config = config;
 }
 
-// ---- Cosmetic kart availability -------------------------------------------
-// The C++ kart screens poll these globals. Every kart is selectable for now:
-// ownership is a cosmetic Kart Market concern, not a race-entry gate.
-let kartAccessState = {
-  version: 0,
-  ready: false,
-  status: "Kart unlocks not loaded",
-  blob: "",
-  map: {}
-};
-let kartAccessPending = null;
-
-function publishKartAccess(map, status, ready) {
-  const nextMap = map || {};
-  const nextStatus = String(status || "");
-  const nextReady = !!ready;
-  const blob = Object.keys(nextMap)
-    .map((ident) => ident + ":" + (nextMap[ident] ? "1" : "0"))
-    .join("|");
-  // C++ polls every frame. Avoid a version bump when nothing changed, or the
-  // kart ribbon would rebuild itself continuously while the player is signed
-  // out.
-  if (blob === kartAccessState.blob && nextStatus === kartAccessState.status &&
-      nextReady === kartAccessState.ready) return;
-
-  kartAccessState.map = nextMap;
-  kartAccessState.status = nextStatus;
-  kartAccessState.ready = nextReady;
-  kartAccessState.blob = blob;
-  globalThis.__solrallyKartAccessVersion = ++kartAccessState.version;
-  globalThis.__solrallyKartAccessBlob = blob;
-  globalThis.__solrallyKartAccessStatus = kartAccessState.status;
-  globalThis.__solrallyKartAccessReady = kartAccessState.ready ? 1 : 0;
-}
-
-function kartAccessAllows(ident) {
-  // Every kart is choosable while the economy moves to Arc.
-  return !!ident;
-}
-
-function refreshKartAccess() {
-  if (kartAccessPending) return kartAccessPending;
-  kartAccessPending = Promise.resolve().then(() => {
-    publishKartAccess({}, "All karts available", true);
-    return true;
-  }).then((value) => { kartAccessPending = null; return value; },
-          (error) => { kartAccessPending = null; throw error; });
-  return kartAccessPending;
-}
-
-globalThis.__solrallyKartAccessVersion = 0;
-globalThis.__solrallyKartAccessBlob = "";
-globalThis.__solrallyKartAccessStatus = kartAccessState.status;
-globalThis.__solrallyKartAccessReady = 0;
-globalThis.__solrallyKartAccess = {
-  refresh: refreshKartAccess,
-  allows: kartAccessAllows,
-  status: () => kartAccessState.status
-};
-
-window.addEventListener("storage", (event) => {
-  if (!event.key || event.key === "solrally-kart-event" ||
-      event.key.indexOf("privy") === 0 || event.key.indexOf("solrally") === 0)
-    refreshKartAccess().catch(() => {});
-});
-window.addEventListener("message", (event) => {
-  const data = event.data;
-  if (data && (data.type === "solrally-karts-changed" ||
-               data.type === "solrally-signed-in"))
-    refreshKartAccess().catch(() => {});
-});
-try {
-  const kartChannel = new BroadcastChannel("solrally-karts");
-  kartChannel.onmessage = () => refreshKartAccess().catch(() => {});
-  const authChannel = new BroadcastChannel("solrally-auth");
-  authChannel.onmessage = () => refreshKartAccess().catch(() => {});
-} catch (_) {}
-
 async function main() {
   globalThis.ready = true;
   await load_config();
-  refreshKartAccess().catch(() => {});
   await load_idbfs();
   if (config.ws_enabled) {
     set_websocket_url(config.ws_proxy);
   }
-  // The room client stays configured even though the UI now lives inside the
-  // game: the STK GUI screen calls it through the C++ bridge.
+
   if (config.multiplayer_url) mp.configureMultiplayer(config.multiplayer_url);
 
   start_button.onclick = start_game;
   if (reset_button) reset_button.onclick = reset_cache;
   start_button.disabled = false;
   status_text.innerText = "";
+
+  try {
+    if (sessionStorage.getItem("solrally_autostart") === "1") {
+      sessionStorage.removeItem("solrally_autostart");
+      setTimeout(start_game, 250);
+    }
+  } catch (e) {}
 }
 
-// Escape hatch for a stuck loader: clear the cached data pack and reload.
 async function reset_cache() {
   status_text.textContent = "Clearing cached game files...";
   if (reset_button) reset_button.style.display = "none";
@@ -489,8 +411,7 @@ async function reset_cache() {
 }
 
 function watch_load() {
-  // If the loader is still on its first message, something is hanging before
-  // the download even starts (usually a stale/blocked IndexedDB cache).
+
   let watchdog = setTimeout(() => {
     if (status_text.textContent === "Loading game files...") {
       status_text.textContent =
@@ -522,9 +443,7 @@ async function start_game() {
   status_text.textContent = "Launching game...";
 
   await wait_for_frame();
-  // Surface async runtime failures on the page: run() succeeding does not
-  // mean the game survived init (abort/exception happens a frame later and
-  // would otherwise leave a bare black canvas with no message).
+
   install_runtime_error_hooks();
   try {
     const canvas = document.getElementById("canvas");
@@ -533,9 +452,7 @@ async function start_game() {
     callMain(launchArgsFromURL());
     postRun();
     globalThis.__solrallyGameStarted = true;
-    // A first-time Privy session can already be parked before the game boots
-    // (or the inline auth module can finish loading after this module). Keep
-    // checking briefly so the required nickname card is never skipped.
+
     (function waitForNicknameGate(attempt) {
       if (typeof globalThis.__solrallyMaybeShowNicknameGate === 'function')
         globalThis.__solrallyMaybeShowNicknameGate();
@@ -544,6 +461,7 @@ async function start_game() {
     })(0);
   } catch (e) {
     console.error("run() failed:", e);
+    if (heal_stale_engine(e)) return;
     show_fatal(`Game launch failed: ${e.message || e}`);
     start_button.disabled = false;
     throw e;
@@ -570,6 +488,7 @@ function install_runtime_error_hooks() {
   };
   Module.onAbort = function (msg) {
     console.error("Game aborted:", msg);
+    if (heal_stale_engine(msg)) return;
     show_fatal(`Game aborted: ${msg || "see console (Info level) for details"}\n${recent_runtime_log()}`);
     start_button.disabled = false;
   };
@@ -591,7 +510,7 @@ function recent_runtime_log() {
 }
 function show_fatal(msg) {
   status_text.textContent = msg;
-  // Re-show the overlay so the message is visible instead of a black canvas.
+
   info_container.style.display = "";
   info_container.style.zIndex = 2;
   if (landing_stack) { landing_stack.style.display = ""; landing_stack.style.zIndex = 2; }
@@ -602,8 +521,6 @@ function show_fatal(msg) {
 
 Module["canvas"] = document.getElementById("canvas")
 
-// index.html installs locateFile before the compiled runtime loads, pairing
-// the JS and WASM cache versions before the first binary request.
 globalThis.main = main;
 globalThis.sync_idbfs = sync_idbfs;
 globalThis.load_idbfs = load_idbfs;
@@ -615,8 +532,6 @@ let poll_runtime_interval = setInterval(() => {
   }
 }, 100);
 
-// Neon submit feedback stays visible after the landing page is hidden, so a
-// finished race always reports whether its lap was actually recorded.
 (function install_submit_toast() {
   const toast = document.createElement("div");
   toast.id = "submit_toast";
@@ -640,9 +555,6 @@ let poll_runtime_interval = setInterval(() => {
   });
   document.body.appendChild(toast);
 
-  // The compiled game prints "Recorded on Neon" for both real Neon writes and
-  // local fallbacks. Correct it here from the transaction prefix so the toast
-  // is always honest, even before the C++ fix ships.
   function sanitizeStatus(s) {
     if (/^Recorded on Neon/i.test(s) && /Tx\s+local-/i.test(s)) {
       return s.replace(/^Recorded on Neon/i, "Neon unavailable - lap queued for retry");
@@ -666,11 +578,6 @@ let poll_runtime_interval = setInterval(() => {
   }, 400);
 })();
 
-// ---------------------------------------------------------------------------
-// Touch controls. The WASM game only reads keyboard events, so each on-screen
-// button synthesises the matching key press/release. Arrow keys drive steering
-// and acceleration; the action buttons mirror the game's default key binds.
-// ---------------------------------------------------------------------------
 (function install_touch_controls() {
   const specs = {
     ArrowUp:    { key: "ArrowUp",    code: "ArrowUp",    keyCode: 38 },
@@ -687,11 +594,10 @@ let poll_runtime_interval = setInterval(() => {
 
   const overlay = document.getElementById("touch_controls");
   const canvas = document.getElementById("canvas");
-  const pointer_keys = new Map();   // pointerId -> button element
-  const key_holders = new Map();    // key name -> number of fingers holding it
-  const held_buttons = new Map();   // key name -> button element
+  const pointer_keys = new Map();
+  const key_holders = new Map();
+  const held_buttons = new Map();
 
-  // ?touch=1 forces the overlay on (useful for testing on a desktop).
   const query = new URLSearchParams(location.search);
   const touch_capable = query.has("touch") ||
     (navigator.maxTouchPoints || 0) > 0 ||
@@ -708,15 +614,13 @@ let poll_runtime_interval = setInterval(() => {
       cancelable: true,
       repeat: false,
     });
-    // Synthetic KeyboardEvents ignore keyCode/which in most browsers, but
-    // Emscripten's SDL bridge reads them, so define them explicitly.
+
     Object.defineProperties(event, {
       keyCode:  { get: () => spec.keyCode },
       which:    { get: () => spec.keyCode },
       charCode: { get: () => (down && spec.keyCode === 32 ? 32 : 0) },
     });
-    // Emscripten normally binds keydown to window; dispatch to the other
-    // plausible targets too so a different SDL build still receives it.
+
     [window, document, canvas].forEach((target) => {
       if (target) target.dispatchEvent(event);
     });

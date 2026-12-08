@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <stkgui>
     <!-- Player Account screen, laid out to mirror /login.html:
-         SOL RALLY header, subtitle, social buttons, one-time-code divider,
+         ARC RALLY header, subtitle, social buttons, one-time-code divider,
          email / phone / verification-code blocks, status, wallets.
          Every id below is consumed by BaseUserScreen -> NightBridge. -->
     <div x="1%" y="1%" width="98%" height="98%" layout="vertical-row" >
 
         <header width="80%" height="9%" align="center" text_align="center"
-                text="SOL RALLY"/>
+                text="ARC RALLY"/>
         <small-header width="90%" height="5%" align="center" text_align="center"
                       text="Sign in / Create account"/>
 

@@ -33,6 +33,7 @@
 #include "guiengine/screen_keyboard.hpp"
 #include "guiengine/widgets/bubble_widget.hpp"
 #include "guiengine/widgets/check_box_widget.hpp"
+#include "guiengine/widgets/dynamic_ribbon_widget.hpp"
 #include "guiengine/widgets/list_widget.hpp"
 #include "guiengine/widgets/model_view_widget.hpp"
 #include "guiengine/widgets/progress_bar_widget.hpp"
@@ -58,7 +59,7 @@ using namespace gui;
 
 const bool ID_DEBUG = false;
 
-// Custom button styles used by the in-game Sol Rally screens. The XML parser
+// Custom button styles used by the in-game Arc Rally screens. The XML parser
 // stores the same "style" attribute for buttons, icon buttons and lists.
 static std::string buttonRenderType(const GUIEngine::Widget* w)
 {
@@ -68,6 +69,10 @@ static std::string buttonRenderType(const GUIEngine::Widget* w)
     if (it == w->m_properties.end()) return "button";
     if (it->second == "primary") return "primary_button";
     if (it->second == "secondary") return "secondary_button";
+    if (it->second == "start") return "primary_button";
+    if (it->second == "ready") return "ready_button";
+    if (it->second == "close") return "close_button";
+    if (it->second == "leave") return "leave_button";
     return "button";
 }   // buttonRenderType
 
@@ -1104,6 +1109,31 @@ void Skin::drawButton(Widget* w, const core::recti &rect,
                                 w->m_deactivated);
         }   // if not deactivated or focused
     }   // not within an appearing dialog
+
+    // Optional icon on standard text buttons. Drawn inside the background so
+    // styles such as Ready/Start/Close/Leave share the same button artwork.
+    const std::string icon_path = w->m_properties[PROP_ICON];
+    if (!icon_path.empty())
+    {
+        video::ITexture* icon =
+            irr_driver->getTexture(getThemedIcon(icon_path));
+        if (icon != NULL)
+        {
+            const int icon_h = std::max(1, (int)(rect.getHeight() * 0.55f));
+            const int icon_w = (int)(icon_h *
+                (float)icon->getOriginalSize().Width /
+                (float)icon->getOriginalSize().Height);
+            const int pad = (rect.getHeight() - icon_h) / 2;
+            const int x = rect.UpperLeftCorner.X + pad * 2;
+            const core::recti target(x, rect.UpperLeftCorner.Y + pad,
+                                     x + icon_w,
+                                     rect.UpperLeftCorner.Y + pad + icon_h);
+            const core::recti source(0, 0, icon->getSize().Width,
+                                     icon->getSize().Height);
+            draw2DImage(icon, target, source, 0 /* no clipping */, 0,
+                        true /* alpha */);
+        }
+    }
 }   // drawButton
 
 // ----------------------------------------------------------------------------
@@ -1321,6 +1351,12 @@ void Skin::drawRibbonChild(const core::recti &rect, Widget* widget,
 
     RibbonWidget* parentRibbon = (RibbonWidget*)widget->m_event_handler;
     RibbonType type = parentRibbon->getRibbonType();
+    DynamicRibbonWidget* kart_grid = dynamic_cast<DynamicRibbonWidget*>(
+        parentRibbon->m_event_handler);
+    const bool persistent_selection = kart_grid != NULL &&
+        kart_grid->m_properties[PROP_BUTTON_STYLE] == "kart-selection" &&
+        kart_grid->getSelectionIDString(PLAYER_ID_GAME_MASTER) ==
+            widget->m_properties[PROP_ID];
 
     /* tab-bar ribbons */
     if (type == RIBBON_TABS)
@@ -1461,7 +1497,7 @@ void Skin::drawRibbonChild(const core::recti &rect, Widget* widget,
         }
 
         const bool mark_focused =
-            (focused || (parent_focused && parentRibbonWidget != NULL &&
+            (persistent_selection || focused || (parent_focused && parentRibbonWidget != NULL &&
                           parentRibbonWidget->m_mouse_focus == widget) ||
                        (mark_selected && !always_show_selection &&
                           parent_focused)) &&
@@ -1524,7 +1560,8 @@ void Skin::drawRibbonChild(const core::recti &rect, Widget* widget,
                 return;
             
             // Hide focus when not forced
-            if (!always_show_selection && !focused && !parent_focused)
+            if (!always_show_selection && !focused && !parent_focused &&
+                !persistent_selection)
                 return;
                 
             nPlayersOnThisItem = 1;
@@ -1887,6 +1924,18 @@ void Skin::drawSpinnerChild(const core::recti &rect, Widget* widget,
 
     SpinnerWidget* spinner = dynamic_cast<SpinnerWidget*>(widget->m_event_handler);
     bool spinner_focused = spinner->isFocusedForPlayer(PLAYER_ID_GAME_MASTER);
+
+    // Input-style backgrounds have no baked-in arrows. Draw them in the actual
+    // left/right hit areas so track, mode and other choices look selectable.
+    if (spinner->m_properties[PROP_BUTTON_STYLE] == "input")
+    {
+        const bool selected = pressed ||
+            (spinner->isButtonSelected(right) && spinner_focused);
+        const SColor color = selected ? SColor(255, 255, 145, 0) :
+                                       SColor(255, 255, 255, 255);
+        GUIEngine::getFont()->draw(right ? L">" : L"<", rect, color, true, true);
+        return;
+    }
 
     if (pressed || (spinner->isButtonSelected(right) && spinner_focused))
     {

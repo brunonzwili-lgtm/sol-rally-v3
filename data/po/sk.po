@@ -15,7 +15,7 @@
 # Vladimír Záhradník <vladimir@zahradnik.io>, 2018
 msgid ""
 msgstr ""
-"Project-Id-Version: Sol Rally\n"
+"Project-Id-Version: Arc Rally\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-06-16 01:41+0800\n"
 "PO-Revision-Date: 2015-02-15 01:58+0000\n"
@@ -36,8 +36,8 @@ msgid "Game data extraction error"
 msgstr "Chyba pri rozbaľovaní herných dát"
 
 #. I18N: In Android UI, po_extract_error_msg
-msgid "Check remaining device space or reinstall Sol Rally."
-msgstr "Skontrolujte zostávajúce miesto na zariadení alebo preinštalujte Sol Rally."
+msgid "Check remaining device space or reinstall Arc Rally."
+msgstr "Skontrolujte zostávajúce miesto na zariadení alebo preinštalujte Arc Rally."
 
 #. I18N: In Android UI, po_quit
 #. I18N: ./data/gui/screens/main_menu.stkgui
@@ -1003,8 +1003,8 @@ msgid "Continue"
 msgstr "Pokračovať"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
-msgid "Sol Rally Addons"
-msgstr "Sol Rally - doplnky"
+msgid "Arc Rally Addons"
+msgstr "Arc Rally - doplnky"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
 #. I18N: In addons screen, in the filtering bar, to enable a filter that will
@@ -1295,8 +1295,8 @@ msgstr "Uložiť grand prix"
 #. I18N: ./data/gui/screens/help5.stkgui
 #. I18N: ./data/gui/screens/help6.stkgui
 #. I18N: ./data/gui/screens/help7.stkgui
-msgid "Sol Rally Help"
-msgstr "Sol Rally - pomoc"
+msgid "Arc Rally Help"
+msgstr "Arc Rally - pomoc"
 
 #. I18N: ./data/gui/screens/help1.stkgui
 #. I18N: Tab in help menu
@@ -1455,8 +1455,8 @@ msgid "* Current key bindings can be seen/changed in the Options menu"
 msgstr "* Aktuálne priradenia klávesov môžete vidieť/zmeniť v ponuke Možnosti"
 
 #. I18N: ./data/gui/screens/help2.stkgui
-msgid "Sol Rally features several game modes:"
-msgstr "Sol Rally má niekoľko herných režimov:"
+msgid "Arc Rally features several game modes:"
+msgstr "Arc Rally má niekoľko herných režimov:"
 
 #. I18N: ./data/gui/screens/help2.stkgui
 #. I18N: In the help menu
@@ -1676,8 +1676,8 @@ msgstr "Ak budete niekoľko sekúnd v závese tesne za motokárou pred vami, zí
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
-msgid "Sol Rally can be played in multiplayer mode online...:"
-msgstr "Sol Rally možno hrať v režime viacerých hráčov online...:"
+msgid "Arc Rally can be played in multiplayer mode online...:"
+msgstr "Arc Rally možno hrať v režime viacerých hráčov online...:"
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
@@ -2035,8 +2035,8 @@ msgstr "Vyhľadávanie používateľov"
 #. I18N: ./data/gui/screens/options_ui.stkgui
 #. I18N: ./data/gui/screens/options_video.stkgui
 #. I18N: ./data/gui/screens/user_screen_tab.stkgui
-msgid "Sol Rally Options"
-msgstr "Sol Rally - možnosti"
+msgid "Arc Rally Options"
+msgstr "Arc Rally - možnosti"
 
 #. I18N: ./data/gui/screens/options_audio.stkgui
 #. I18N: Section in the settings menu
@@ -2795,8 +2795,8 @@ msgid "Completed achievement \"%s\"."
 msgstr "Dokončili ste úspech „%s“."
 
 #: src/addons/addons_manager.cpp:111 src/addons/news_manager.cpp:343
-msgid "Failed to connect to the Sol Rally add-ons server."
-msgstr "Nepodarilo sa pripojiť k serveru doplnkov Sol Rally."
+msgid "Failed to connect to the Arc Rally add-ons server."
+msgstr "Nepodarilo sa pripojiť k serveru doplnkov Arc Rally."
 
 #: src/addons/news_manager.cpp:180
 #, c-format
@@ -3638,7 +3638,7 @@ msgstr "%s opustil/-a hru."
 
 #: src/main.cpp:2034
 msgid ""
-"Sol Rally may connect to a server to download add-ons and notify you of "
+"Arc Rally may connect to a server to download add-ons and notify you of "
 "updates. Please read our privacy policy at https://solrally.invalid/Privacy."
 " Would you like this feature to be enabled? (To change this setting at a "
 "later time, go to options, select tab 'General', and edit \"Connect to the "
@@ -3658,9 +3658,9 @@ msgstr "Verzia ovládača grafickej karty je príliš stará. Prosím, nainštal
 #, c-format
 msgid ""
 "Your graphics driver appears to be very old. Please check if an update is "
-"available. Sol Rally recommends a driver supporting %s or better. The "
+"available. Arc Rally recommends a driver supporting %s or better. The "
 "game will likely still run, but in a reduced-graphics mode."
-msgstr "Zdá sa, že máte príliš starý ovládač grafickej karty. Skontrolujte, či nie je dostupná aktualizácia. Sol Rally odporúča ovládač s podporou aspoň %s. Hra bude pravdepodobne fungovať, ale s redukovanou grafikou."
+msgstr "Zdá sa, že máte príliš starý ovládač grafickej karty. Skontrolujte, či nie je dostupná aktualizácia. Arc Rally odporúča ovládač s podporou aspoň %s. Hra bude pravdepodobne fungovať, ale s redukovanou grafikou."
 
 #: src/main_loop.cpp:480 src/network/protocols/client_lobby.cpp:128
 msgid "Server connection timed out."
@@ -4138,9 +4138,9 @@ msgstr "Počkajte, prosím, kým sa aktualizujú doplnky"
 #: src/states_screens/main_menu_screen.cpp:631
 msgid ""
 "Sorry, an error occurred while contacting the add-ons website. Make sure you"
-" are connected to the Internet and that Sol Rally is not blocked by a "
+" are connected to the Internet and that Arc Rally is not blocked by a "
 "firewall"
-msgstr "Ľutujeme, vyskytla sa chyba pri pripájaní na stránku s doplnkami. Presvedčte sa, že ste pripojený/-á na internet a skontrolujte, či Sol Rally neblokuje brána firewall."
+msgstr "Ľutujeme, vyskytla sa chyba pri pripájaní na stránku s doplnkami. Presvedčte sa, že ste pripojený/-á na internet a skontrolujte, či Arc Rally neblokuje brána firewall."
 
 #: src/states_screens/arenas_screen.cpp:278
 #: src/states_screens/arenas_screen.cpp:330
@@ -4732,15 +4732,15 @@ msgstr "Vysoká"
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:108
 msgid ""
-"Sol Rally will download full assets (including high quality textures and "
+"Arc Rally will download full assets (including high quality textures and "
 "music) for better gaming experience, this will use your mobile data if you "
 "don't have a wifi connection."
-msgstr "Pre lepší herný zážitok spustí Sol Rally preberanie kompletných herných dát (vrátane textúr vo vysokom rozlíšení a hudby). Ak nepoužívate pripojenie cez wifi, použijú sa mobilné dáta."
+msgstr "Pre lepší herný zážitok spustí Arc Rally preberanie kompletných herných dát (vrátane textúr vo vysokom rozlíšení a hudby). Ak nepoužívate pripojenie cez wifi, použijú sa mobilné dáta."
 
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:116
 msgid ""
-"Sol Rally will download full assets (including high quality textures and "
+"Arc Rally will download full assets (including high quality textures and "
 "music) for better gaming experience."
 msgstr ""
 
@@ -4986,11 +4986,11 @@ msgstr "Používateľské meno a/alebo emailová adresa sú neplatné."
 #: src/states_screens/dialogs/registration_dialog.cpp:42
 #, c-format
 msgid ""
-"Please read the terms and conditions for Sol Rally at '%s'. You must "
+"Please read the terms and conditions for Arc Rally at '%s'. You must "
 "agree to these terms in order to register an account for STK. If you have "
 "any questions or comments regarding these terms, one of the members of the "
 "development team would gladly assist you."
-msgstr "Prečítajte si podmienky a požiadavky Sol Rally na stránke „%s“. Ak si chcete zaregistrovať účet pre STK, s týmito podmienkami musíte súhlasiť. Pokiaľ máte akékoľvek otázky alebo pripomienky k týmto podmienkam, niektorý z členov vývojového tímu vám rád pomôže."
+msgstr "Prečítajte si podmienky a požiadavky Arc Rally na stránke „%s“. Ak si chcete zaregistrovať účet pre STK, s týmito podmienkami musíte súhlasiť. Pokiaľ máte akékoľvek otázky alebo pripomienky k týmto podmienkam, niektorý z členov vývojového tímu vám rád pomôže."
 
 #. I18N: In the Select challenge dialog
 #: src/states_screens/dialogs/select_challenge.cpp:60
@@ -6442,11 +6442,11 @@ msgstr "tučniak;hra;závody;"
 
 #: solrally.appdata.xml:8
 msgid ""
-"Karts. Nitro. Action! Sol Rally is a 3D open-source arcade racer with a "
+"Karts. Nitro. Action! Arc Rally is a 3D open-source arcade racer with a "
 "variety of characters, tracks, and modes to play. Our aim is to create a "
 "game that is more fun than realistic, and provide an enjoyable experience "
 "for all ages."
-msgstr "Motokáry. Nitro. Akcia! Sol Rally je 3D závodná hra v štýle arkády s otvoreným zdrojovým kódom a množstvom postáv, tratí a herných režimov. Našim cieľom je vytvoriť hru,  v ktorej ide viac o zábavu ako o autentickosť a poskytnúť dobrý herný zážitok hráčovi každého veku."
+msgstr "Motokáry. Nitro. Akcia! Arc Rally je 3D závodná hra v štýle arkády s otvoreným zdrojovým kódom a množstvom postáv, tratí a herných režimov. Našim cieľom je vytvoriť hru,  v ktorej ide viac o zábavu ako o autentickosť a poskytnúť dobrý herný zážitok hráčovi každého veku."
 
 #: solrally.appdata.xml:11
 msgid ""
@@ -6472,10 +6472,10 @@ msgstr "Táto hra neobsahuje reklamy."
 
 #: solrally.appdata.xml:20
 msgid ""
-"This is an unstable version of Sol Rally that contains latest "
+"This is an unstable version of Arc Rally that contains latest "
 "improvements. It is released mainly for testing, to make stable STK as good "
 "as possible."
-msgstr "Toto je nestabilná verzia Sol Rally, ktorá obsahuje najnovšie vylepšenia. Je vydaná hlavne na účely testovania, aby bolo stabilná verzia STK tak dobrá, ako sa len dá."
+msgstr "Toto je nestabilná verzia Arc Rally, ktorá obsahuje najnovšie vylepšenia. Je vydaná hlavne na účely testovania, aby bolo stabilná verzia STK tak dobrá, ako sa len dá."
 
 #: solrally.appdata.xml:23
 msgid ""
@@ -6488,5 +6488,5 @@ msgid "If you need more stability, consider using the stable version: %s"
 msgstr "Ak uprednostňujete stabilitu, zvážte použitie stabilnej verzie: %s"
 
 #: solrally.appdata.xml:44
-msgid "Sol Rally Team"
-msgstr "Sol Rally tím"
+msgid "Arc Rally Team"
+msgstr "Arc Rally tím"

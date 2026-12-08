@@ -4,27 +4,23 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 
-<title>Sol Rally</title>
-<link rel="icon" type="image/png" href="/solrally_64.png">
-<script src="/neon-config.js"></script>
-<script src="/privy-config.js?v=1"></script>
+<title>Arc Rally</title>
+<link rel="icon" type="image/png" href="/arcrally_128.png?v=1">
+<script src="/privy-config.js?v=2"></script>
 <script>
-  // Arc network for paid multiplayer. Set a deployed escrow address here (or
-  // in a served config script) to enable staked rooms; leaving it empty keeps
-  // free rooms working and refuses staked seats with a clear message.
   globalThis.__SOLRALLY_ARC_NETWORK =
     globalThis.__SOLRALLY_ARC_NETWORK || 'testnet';
   globalThis.__SOLRALLY_STAKES_ADDRESS =
     globalThis.__SOLRALLY_STAKES_ADDRESS || '';
 </script>
-<script src="/db.js?v=110"></script>
+<script src="/db.js?v=115"></script>
 <script>
   var Module = {
     canvas: "canvas",
     noInitialRun: true,
-    // Install before the runtime starts fetching so JS and WASM stay paired.
+
     locateFile: function (path, prefix) {
-      return prefix + path + (path.endsWith('.wasm') ? '?v=137' : '');
+      return prefix + path + (path.endsWith('.wasm') ? '?v=151' : '');
     },
     onRuntimeInitialized: function () {
       globalThis.ready = true;
@@ -32,15 +28,11 @@
   };
 </script>
 <script>
-// The compiled runtime reads a legacy DATADIR key; keep it and expose a
-// Sol Rally alias so app code never has to spell the old name.
 var Module = Module || {};
 Module.SUPERTUXKART_DATADIR = '/data';
 Module.SOLRALLY_DATADIR = '/data';
 </script>
 <script>
-  // Opt-in for the IDE/in-app browser: ?mute=1 keeps WebAudio suspended and
-  // mutes media elements, without changing normal game behaviour.
   if (new URLSearchParams(location.search).has('mute')) {
     (function () {
       const Base = window.AudioContext || window.webkitAudioContext;
@@ -64,16 +56,12 @@ Module.SOLRALLY_DATADIR = '/data';
     })();
   }
 </script>
-<script src="/game/solrally.js?v=137"></script>
-    <script src="script.js?v=172" type="module" defer></script>
+<script src="/game/solrally.js?v=152"></script>
+    <script src="script.js?v=189" type="module" defer></script>
     <script type="module">
-      // No landing UI: this only restores a Privy session and installs the
-      // bridge used by the in-game Player Account screen.
-      import { init } from '/privy-auth.js?v=19';
+      import { init } from '/privy-auth.js?v=21';
       init('game');
 
-      // The Player Account screen in the game opens the real /login.html UI
-      // in an iframe so it looks exactly like the standalone page.
       globalThis.__solrallyShowAccountOverlay = function () {
         const overlay = document.getElementById('account_overlay');
         const frame = document.getElementById('account_frame');
@@ -88,10 +76,6 @@ Module.SOLRALLY_DATADIR = '/data';
         if (overlay) overlay.classList.remove('open');
       };
 
-      // First-time social sign-in: keep the main menu behind this card, but do
-      // not let the player reach it until they save a nickname. The suggestion
-      // is shown as a placeholder so the field is always empty and the player
-      // can type their own name without having to delete the suggestion first.
       function showFirstTimeNickname() {
         const api = globalThis.solrallyArkiv;
         if (!api || typeof api.pendingNickname !== 'function') return;
@@ -114,8 +98,7 @@ Module.SOLRALLY_DATADIR = '/data';
         }
       }
       globalThis.__solrallyMaybeShowNicknameGate = showFirstTimeNickname;
-      // The game module may have reached the main menu before this module was
-      // evaluated. Show the gate immediately in that case too.
+
       if (globalThis.__solrallyGameStarted) setTimeout(showFirstTimeNickname, 0);
 
       async function confirmFirstTimeNickname() {
@@ -157,7 +140,7 @@ Module.SOLRALLY_DATADIR = '/data';
       }
       document.getElementById('first_time_save').addEventListener('click', confirmFirstTimeNickname);
       document.getElementById('first_time_nick_input').addEventListener('keydown', function (e) {
-        // Keep keystrokes out of the game's SDL key handler while typing here.
+
         e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); confirmFirstTimeNickname(); }
       });
@@ -167,22 +150,17 @@ Module.SOLRALLY_DATADIR = '/data';
         });
       });
 
-      // A successful sign-in must return the player to the game's main menu,
-      // never to this landing page. Both the OAuth callback page and the login
-      // iframe announce sign-in; the overlay-open guard makes it safe to
-      // receive the same event more than once.
       function finishInGameSignIn() {
         const overlay = document.getElementById('account_overlay');
         if (!overlay || !overlay.classList.contains('open')) return;
         globalThis.__solrallyHideAccountOverlay();
-        import('/privy-auth.js?v=19').then(function (m) { m.init('game'); })
+        import('/privy-auth.js?v=21').then(function (m) { m.init('game'); })
                                     .catch(function () {});
         if (globalThis.Module &&
             typeof globalThis.Module._solrallyCloseAccountOverlay === 'function') {
           globalThis.Module._solrallyCloseAccountOverlay();
         }
-        // Let the account screen pop back to the main menu first, then raise
-        // the required nickname card over it for first-time players.
+
         setTimeout(showFirstTimeNickname, 120);
       }
 
@@ -203,16 +181,11 @@ Module.SOLRALLY_DATADIR = '/data';
           if (api && typeof api.clearPrivySession === 'function')
             api.clearPrivySession();
           globalThis.__solrallyPrivySignedIn = 0;
-          // Leave the overlay open: the player can set a nickname right after
-          // signing out without having to reopen the account screen.
+
           return;
         }
         if (e.data.type === 'solrally-nickname-changed') {
-          // The iframe wrote the name to shared localStorage, but its JS
-          // globals are a separate context from this window. Mirror the name
-          // here and raise the flag the C++ menu polls so it adopts it on the
-          // next frame. Do NOT re-run init('game'): that would re-adopt the
-          // Privy profile name and clobber this custom choice.
+
           const n = String(e.data.nickname || '').trim().slice(0, 24);
           if (n) globalThis.__currentNickname = n;
           globalThis.__solrallyPrivySignedIn = 1;
@@ -230,154 +203,7 @@ Module.SOLRALLY_DATADIR = '/data';
           globalThis.Module._solrallyCloseAccountOverlay();
         }
       });
-
-      // ---- Main-menu kart marketplace -------------------------------------
-      // The C++ main menu calls these globals when its Kart Market button is
-      // pressed. Everything stays inside this overlay: sign-in and SOL unlocks
-      // use an in-panel iframe of the COOP/COEP-exempt checkout, never a link
-      // out of the game.
-      let marketRenderToken = 0;
-      let marketVersion = 0;
-      let marketTimer = null;
-
-      async function renderKartMarket() {
-        const overlay = document.getElementById('kart_market_overlay');
-        const grid = document.getElementById('kart_market_grid');
-        const wallet = document.getElementById('kart_market_wallet');
-        const status = document.getElementById('kart_market_status');
-        if (!overlay || !grid || !overlay.classList.contains('open')) return;
-        const token = ++marketRenderToken;
-        try {
-          const store = await import('/kart-store.js?v=7');
-          const catalog = await store.ensureCatalog();
-          if (token !== marketRenderToken || !overlay.classList.contains('open')) return;
-
-          if (wallet) wallet.textContent = 'Cosmetic garage · every kart is ready to race';
-
-          grid.innerHTML = '';
-          for (const kart of catalog.karts) {
-            const ident = kart.gameIdent || kart.ident;
-            const free = !!kart.free;
-            const card = document.createElement('div');
-            card.className = 'market_kart';
-
-            const img = document.createElement('img');
-            img.src = '/kart-icons/' + ident + '.png';
-            img.alt = kart.name || ident;
-
-            const title = document.createElement('h3');
-            title.textContent = kart.name || ident;
-
-            const price = document.createElement('p');
-            price.textContent = free ? 'Free to race' : 'Cosmetic skin';
-
-            const badge = document.createElement('span');
-            badge.className = 'market_status ' + (free ? 'free' : 'unlocked');
-            badge.textContent = free ? 'FREE' : 'READY';
-
-            const action = document.createElement('button');
-            action.type = 'button';
-            action.className = 'market_action ready';
-            action.textContent = 'Ready to race';
-            action.disabled = true;
-
-            card.append(img, title, price, badge, action);
-            grid.appendChild(card);
-          }
-          if (status) status.textContent = 'All karts are available in Choose Kart.';
-          marketVersion = globalThis.__solrallyKartAccessVersion || 0;
-        } catch (e) {
-          if (token !== marketRenderToken || !overlay.classList.contains('open')) return;
-          if (status) status.textContent = 'Could not load the kart garage: ' +
-            String((e && e.message) || e);
-          if (wallet) wallet.textContent = 'Kart garage unavailable';
-        }
-      }
-
-      // Sign-in and payment stay in the game: the checkout iframe is a
-      // same-origin panel that inherits no COOP/COEP from the game page, so
-      // Privy can still open its wallet popup. No external link is exposed.
-      function openKartCheckout(kart) {
-        const panel = document.getElementById('kart_market_panel');
-        const checkout = document.getElementById('kart_market_checkout');
-        const frame = document.getElementById('kart_market_checkout_frame');
-        const title = document.getElementById('kart_market_checkout_title');
-        if (!panel || !checkout || !frame) return;
-        panel.classList.add('checkout-open');
-        checkout.classList.add('open');
-        checkout.setAttribute('aria-hidden', 'false');
-        if (title) title.textContent = 'Unlock ' + (kart && kart.name ? kart.name : 'kart');
-        const ident = kart && (kart.ident || kart.gameIdent)
-          ? String(kart.ident || kart.gameIdent) : '';
-        const src = '/kart-store.html?ingame=1&embed=1' +
-          (ident ? '&kart=' + encodeURIComponent(ident) : '');
-        if (frame.src.indexOf(src) < 0) frame.src = src;
-      }
-
-      function closeKartCheckout() {
-        const panel = document.getElementById('kart_market_panel');
-        const checkout = document.getElementById('kart_market_checkout');
-        const frame = document.getElementById('kart_market_checkout_frame');
-        if (panel) panel.classList.remove('checkout-open');
-        if (checkout) {
-          checkout.classList.remove('open');
-          checkout.setAttribute('aria-hidden', 'true');
-        }
-        if (frame) frame.src = 'about:blank';
-        renderKartMarket();
-      }
-
-      globalThis.__solrallyShowKartMarket = function () {
-        const overlay = document.getElementById('kart_market_overlay');
-        if (!overlay) return;
-        overlay.classList.add('open');
-        overlay.setAttribute('aria-hidden', 'false');
-        const grid = document.getElementById('kart_market_grid');
-        if (grid && !grid.children.length) grid.textContent = 'Loading karts…';
-        try { if (document.exitPointerLock) document.exitPointerLock(); }
-        catch (e) {}
-        renderKartMarket();
-        marketVersion = globalThis.__solrallyKartAccessVersion || 0;
-        if (!marketTimer) {
-          marketTimer = setInterval(function () {
-            if (!overlay.classList.contains('open')) return;
-            const v = globalThis.__solrallyKartAccessVersion || 0;
-            if (v !== marketVersion) {
-              marketVersion = v;
-              renderKartMarket();
-            }
-          }, 500);
-        }
-      };
-
-      globalThis.__solrallyHideKartMarket = function () {
-        const overlay = document.getElementById('kart_market_overlay');
-        if (overlay) {
-          overlay.classList.remove('open');
-          overlay.setAttribute('aria-hidden', 'true');
-        }
-        closeKartCheckout();
-        if (marketTimer) {
-          clearInterval(marketTimer);
-          marketTimer = null;
-        }
-      };
-
-      const closeMarket = document.getElementById('kart_market_close');
-      if (closeMarket) closeMarket.addEventListener('click', globalThis.__solrallyHideKartMarket);
-      const backMarket = document.getElementById('kart_market_back');
-      if (backMarket) backMarket.addEventListener('click', closeKartCheckout);
-      window.addEventListener('keydown', function (e) {
-        const overlay = document.getElementById('kart_market_overlay');
-        if (!overlay || !overlay.classList.contains('open')) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.key !== 'Escape') return;
-        const checkout = document.getElementById('kart_market_checkout');
-        if (checkout && checkout.classList.contains('open')) closeKartCheckout();
-        else globalThis.__solrallyHideKartMarket();
-      }, true);
-    </script>
+</script>
 
     <style>
       :root {
@@ -531,11 +357,16 @@ Module.SOLRALLY_DATADIR = '/data';
         width: 720px;
         max-width: 100%;
         margin-bottom: 10px;
+        display: flex;
+        justify-content: center;
       }
       #mid_image img {
         display: block;
-        width: 100%;
+        width: auto;
         height: auto;
+        max-width: 100%;
+        max-height: 380px;
+        object-fit: contain;
       }
       #info_pills {
         align-self: flex-start;
@@ -549,20 +380,49 @@ Module.SOLRALLY_DATADIR = '/data';
       .info_pill {
         width: 100%;
         height: 70px;
+        box-sizing: border-box;
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
+        gap: 16px;
+        padding: 0 28px;
         background-color: rgba(14, 14, 14, 0.9);
         border: 2px solid var(--orange);
         border-radius: 999px;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
       }
-      .info_pill span {
+      .pill_icon {
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        opacity: 0.92;
+        filter: brightness(0) invert(1);
+      }
+      .pill_copy {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        min-width: 0;
+      }
+      .pill_label {
         color: var(--text);
-        font-size: 20px;
+        font-size: 19px;
         font-weight: 700;
         letter-spacing: 1px;
-        text-align: center;
+        line-height: 1.1;
+        text-align: left;
+      }
+      .pill_desc {
+        color: rgba(245, 245, 245, 0.6);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.2px;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #info_container {
         position: relative;
@@ -588,29 +448,6 @@ Module.SOLRALLY_DATADIR = '/data';
         gap: 16px;
         flex-wrap: wrap;
       }
-      #quality_wrap {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 6px 14px;
-        background-color: var(--surface);
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-      }
-      #quality_wrap label {
-        color: var(--muted);
-        margin: 0;
-        white-space: nowrap;
-      }
-      #quality_select {
-        background-color: transparent;
-        color: var(--text);
-        border: none;
-        border-radius: 999px;
-        padding: 4px 6px;
-        margin: 0;
-        font-size: 13px;
-      }
       #status_bar {
         display: flex;
         align-items: center;
@@ -630,6 +467,16 @@ Module.SOLRALLY_DATADIR = '/data';
         letter-spacing: 1px;
         cursor: pointer;
         white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+      }
+      #start_button .start_flag {
+        height: 22px;
+        width: auto;
+        flex: 0 0 auto;
+        display: block;
       }
       #start_button:disabled {
         opacity: 0.45;
@@ -699,6 +546,9 @@ Module.SOLRALLY_DATADIR = '/data';
           width: 100%;
           margin-bottom: 0px;
         }
+        #mid_image img {
+          max-height: 260px;
+        }
         #info_pills {
           width: 100%;
           max-width: none;
@@ -708,9 +558,20 @@ Module.SOLRALLY_DATADIR = '/data';
         .info_pill {
           flex: 1 1 0;
           height: 52px;
+          gap: 8px;
+          padding: 0 12px;
+          justify-content: center;
         }
-        .info_pill span {
-          font-size: 15px;
+        .pill_icon {
+          width: 22px;
+          height: 22px;
+        }
+        .pill_label {
+          font-size: 14px;
+          letter-spacing: 0.5px;
+        }
+        .pill_desc {
+          display: none;
         }
         #right_image {
           flex: 0 0 auto;
@@ -732,7 +593,6 @@ Module.SOLRALLY_DATADIR = '/data';
           gap: 10px;
           width: 100%;
         }
-        #quality_wrap,
         #status_bar {
           width: 100%;
           justify-content: center;
@@ -919,183 +779,6 @@ Module.SOLRALLY_DATADIR = '/data';
       }
       #first_time_save:hover { background-color: #ffb45c; }
 
-      /* ---- Main-menu kart marketplace ----------------------------------
-         seven racer cards shown over the main menu. Sign-in and purchases
-         open an in-panel checkout iframe, so the player never leaves the
-         game or follows a separate /kart-store.html link. */
-      #kart_market_overlay {
-        position: fixed;
-        inset: 0px;
-        z-index: 55;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        background-color: rgba(0, 0, 0, 0.72);
-      }
-      #kart_market_overlay.open { display: flex; }
-      #kart_market_panel {
-        box-sizing: border-box;
-        width: min(1040px, 94vw);
-        max-height: 88vh;
-        overflow-y: auto;
-        padding: 22px 24px 18px;
-        border: 2px solid var(--orange);
-        border-radius: 20px;
-        background-color: rgba(12, 12, 12, 0.98);
-        box-shadow: 0 18px 70px rgba(0, 0, 0, 0.8);
-      }
-      #kart_market_head {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 14px;
-      }
-      #kart_market_head h2 {
-        margin: 0px;
-        color: var(--orange);
-        font-size: 24px;
-        font-style: italic;
-        letter-spacing: 1px;
-      }
-      #kart_market_head p {
-        margin: 5px 0px 0px;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      #kart_market_close {
-        flex: 0 0 auto;
-        width: 34px;
-        height: 34px;
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-        background-color: var(--surface);
-        color: var(--text);
-        font-size: 16px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      #kart_market_close:hover { background-color: #242424; }
-      #kart_market_wallet {
-        margin-top: 16px;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      #kart_market_grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-        gap: 12px;
-        margin-top: 12px;
-      }
-      .market_kart {
-        padding: 12px;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        background-color: var(--surface);
-        text-align: center;
-      }
-      .market_kart img {
-        display: block;
-        width: 76px;
-        height: 76px;
-        margin: 0px auto;
-        object-fit: contain;
-      }
-      .market_kart h3 {
-        margin: 6px 0px 4px;
-        color: var(--orange);
-        font-size: 16px;
-        font-style: italic;
-      }
-      .market_kart p {
-        margin: 0px 0px 8px;
-        color: var(--muted);
-        font-size: 11px;
-      }
-      .market_status {
-        display: block;
-        margin-bottom: 8px;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 1px;
-      }
-      .market_status.free { color: #8ecbff; }
-      .market_status.unlocked { color: #83e39a; }
-      .market_status.locked { color: #ff9b76; }
-      .market_action {
-        display: block;
-        width: 100%;
-        padding: 9px 8px;
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-        background-color: var(--orange);
-        color: var(--black);
-        font-size: 11px;
-        font-weight: 800;
-        text-align: center;
-        text-decoration: none;
-      }
-      .market_action:hover { background-color: #ffb45c; }
-      .market_action.ready {
-        background-color: transparent;
-        border-color: var(--line);
-        color: var(--muted);
-      }
-      #kart_market_status {
-        min-height: 18px;
-        margin: 14px 0px 0px;
-        color: var(--orange);
-        font-size: 12px;
-        font-weight: 600;
-      }
-      #kart_market_footer {
-        margin-top: 4px;
-        color: var(--muted);
-        font-size: 12px;
-        text-align: center;
-      }
-      #kart_market_panel.checkout-open #kart_market_wallet,
-      #kart_market_panel.checkout-open #kart_market_grid,
-      #kart_market_panel.checkout-open #kart_market_status,
-      #kart_market_panel.checkout-open #kart_market_footer {
-        display: none;
-      }
-      #kart_market_checkout {
-        display: none;
-        flex-direction: column;
-        gap: 10px;
-        min-height: 420px;
-      }
-      #kart_market_checkout.open { display: flex; }
-      #kart_market_checkout_head {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-      #kart_market_back {
-        padding: 7px 12px;
-        border: 1px solid var(--orange);
-        border-radius: 999px;
-        background: transparent;
-        color: var(--orange);
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      #kart_market_back:hover { background: var(--surface); }
-      #kart_market_checkout_title {
-        margin: 0;
-        color: var(--orange);
-        font-size: 16px;
-        font-style: italic;
-      }
-      #kart_market_checkout_frame {
-        flex: 1 1 auto;
-        width: 100%;
-        min-height: 400px;
-        border: 0;
-        border-radius: 12px;
-        background: var(--black);
-      }
     </style>
   </head>
 
@@ -1124,7 +807,7 @@ Module.SOLRALLY_DATADIR = '/data';
     <div id="landing_stack">
       <div id="top_pill">
         <div id="top_pill_inner">
-          <div id="pill_logo"><img src="/solrally_64.png"></div>
+          <div id="pill_logo"><img src="/arcrally_64.png?v=1" alt="Arc Rally"></div>
           <div id="pill_content">
             <div class="nav_item"><img src="/nav_home.png" alt="Home"><span>Home</span></div>
             <div class="nav_item"><img src="/nav_modes.png" alt="Modes"><span>Modes</span></div>
@@ -1135,27 +818,37 @@ Module.SOLRALLY_DATADIR = '/data';
       </div>
       <div id="content_row">
         <div id="left_col">
-          <div id="mid_image"><img src="/own_the_track.png"></div>
+          <div id="mid_image"><img src="/arcrally_hero.png?v=1" alt="Arc Rally — Race. Explore. Own the Track."></div>
           <div id="info_pills">
-            <div class="info_pill"><span>Karts</span></div>
-            <div class="info_pill"><span>Tracks</span></div>
-            <div class="info_pill"><span>Modes</span></div>
+            <div class="info_pill">
+              <img class="pill_icon" src="/nav_karts.png?v=1" alt="">
+              <div class="pill_copy">
+                <span class="pill_label">Karts</span>
+                <span class="pill_desc">Pick your ride — each handles differently</span>
+              </div>
+            </div>
+            <div class="info_pill">
+              <img class="pill_icon" src="/nav_tracks.png?v=1" alt="">
+              <div class="pill_copy">
+                <span class="pill_label">Tracks</span>
+                <span class="pill_desc">Circuits, shortcuts and night races</span>
+              </div>
+            </div>
+            <div class="info_pill">
+              <img class="pill_icon" src="/nav_modes.png?v=1" alt="">
+              <div class="pill_copy">
+                <span class="pill_label">Modes</span>
+                <span class="pill_desc">Race, time trial, soccer and battle</span>
+              </div>
+            </div>
           </div>
         </div>
-        <div id="right_image"><img src="/orange_framed.png"></div>
+        <div id="right_image"><img src="/arcrally_panel.png?v=2" alt="ARC RALLY"></div>
       </div>
       <div id="info_container">
         <div id="controls">
-          <div id="quality_wrap">
-            <label for="quality_select">Texture quality:</label>
-            <select name="quality_select" id="quality_select" style="margin: 0px;">
-              <option value="low">Low (120MiB)</option>
-              <option value="mid">Medium (171MiB)</option>
-              <option value="high">High (249MiB)</option>
-            </select>
-          </div>
           <div id="status_bar">
-            <button id="start_button" disabled>&#9654; START GAME</button>
+            <button id="start_button" disabled><img class="start_flag" src="/lap_flag.png?v=1" alt="" width="18" height="22"> START GAME</button>
             <button id="reset_button">Reset cached files</button>
             <p id="status_text">Loading game code...</p>
           </div>
@@ -1167,37 +860,13 @@ Module.SOLRALLY_DATADIR = '/data';
     </div>
     <div id="first_time_overlay" aria-hidden="true">
       <div id="first_time_card" role="dialog" aria-modal="true" aria-labelledby="first_time_title">
-        <h2 id="first_time_title">Welcome to Sol Rally</h2>
+        <h2 id="first_time_title">Welcome to Arc Rally</h2>
         <p>Choose the nickname other racers will see. You must save it before you can use the main menu.</p>
         <label for="first_time_nick_input">Racer nickname</label>
         <input id="first_time_nick_input" type="text" maxlength="24" autocomplete="nickname" spellcheck="false">
-        <p id="first_time_hint">Suggested from your sign-in email and Sol Rally ID — type your own name to replace it.</p>
+        <p id="first_time_hint">Suggested from your sign-in email and Arc Rally ID — type your own name to replace it.</p>
         <p id="first_time_status"></p>
         <button id="first_time_save" type="button">Continue to main menu</button>
-      </div>
-    </div>
-    <div id="kart_market_overlay" aria-hidden="true">
-      <div id="kart_market_panel" role="dialog" aria-modal="true" aria-labelledby="kart_market_title">
-        <div id="kart_market_head">
-          <div>
-            <h2 id="kart_market_title">KART MARKETPLACE</h2>
-            <p>Cosmetic unlocks only — every kart has the same speed, acceleration and handling.</p>
-          </div>
-          <button id="kart_market_close" type="button" aria-label="Close kart marketplace">&#10005;</button>
-        </div>
-        <div id="kart_market_wallet">Loading the garage…</div>
-        <div id="kart_market_grid"></div>
-        <p id="kart_market_status"></p>
-        <div id="kart_market_footer">
-          Every kart is cosmetic and available from Choose Kart.
-        </div>
-        <div id="kart_market_checkout" aria-hidden="true">
-          <div id="kart_market_checkout_head">
-            <button id="kart_market_back" type="button">&#8592; All karts</button>
-            <h3 id="kart_market_checkout_title">Secure unlock</h3>
-          </div>
-          <iframe id="kart_market_checkout_frame" title="Kart unlock checkout" credentialless allow="clipboard-write"></iframe>
-        </div>
       </div>
     </div>
   </body>

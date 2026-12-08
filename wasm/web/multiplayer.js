@@ -1,19 +1,3 @@
-// Sol Rally room client + WASM bridge.
-//
-// The multiplayer experience lives in the in-game STK GUI (main menu ->
-// Online Multiplayer). JavaScript owns the Cloudflare socket and exposes a
-// pollable snapshot that the C++ GUI screen copies once per frame:
-//   globalThis.__stkMpUiVersion / __stkMpUiBlob
-//   globalThis.__stkMpBrowserVersion / __stkMpBrowserBlob
-//
-// Race bridge shared globals:
-//   globalThis.__stkMpStart  = {track, laps, kart} -> consumed by MultiplayerBridge
-//   globalThis.__stkMpBuf    = flat float array of remote kart states
-//   globalThis.solrallyMp.publishLocalState() -> called by C++ each frame
-//
-// State group layout (12 floats, must match multiplayer_bridge.cpp):
-//   [server_id, px,py,pz, qx,qy,qz,qw, vx,vy,vz, lap]
-
 import { joinStake, stakesConfigured } from './arc-stakes.js';
 
 let workerUrl = '';
@@ -52,8 +36,6 @@ function api(path, options) {
   });
 }
 
-// ---- C++ <-> JS UI bridge -------------------------------------------------
-
 globalThis.__stkMpStart = null;
 globalThis.__stkMpBuf = [];
 
@@ -68,11 +50,8 @@ let browserStatus = 'Loading open rooms...';
 let browserRooms = [];
 let browserRefreshTimer = null;
 
-const JOINABLE_PHASES = ['CREATED', 'WAITING', 'FULL'];
+const JOINABLE_PHASES = ['CREATED', 'WAITING'];
 
-// The server roster is authoritative for the kart each seat races with. Keep
-// the JS mirror in sync so the C++ race handoff never starts with an empty
-// (or stale) kart ident.
 function syncLocalKart(players) {
   const own = (players || []).find((p) => p.id === playerId);
   const kart = own && own.kart;
@@ -84,9 +63,7 @@ function syncLocalKart(players) {
 }
 
 function publishBrowser() {
-  // Mirror the Worker's joinable-room filter so stale/closed rooms can never
-  // be rendered by the in-game Active Rooms cards, even if a cached response
-  // slips through.
+
   const visible = (browserRooms || []).filter((r) =>
     r.public !== false && JOINABLE_PHASES.includes(r.phase || 'WAITING'));
   const lines = [browserStatus];
@@ -112,8 +89,7 @@ function refreshBrowserRooms(quiet) {
   return listRooms().catch(function (e) {
     browserStatus = 'Server list unavailable: ' + e.message;
     publishBrowser();
-    // Callers are fire-and-forget bridge hooks; never surface an unhandled
-    // rejection. The status line above is the user-facing error state.
+
     return [];
   });
 }
@@ -146,8 +122,7 @@ let uiIsHost = false;
 let uiRoster = [];
 
 function pageQuality() {
-  const el = document.getElementById('quality_select');
-  return (el && el.value) || 'low';
+  return 'low';
 }
 
 function formatUsdc(units) {
@@ -169,22 +144,22 @@ function settlementText(settlement) {
 
 function publishUi() {
   const lines = [
-    uiStatus,                                   // 0
-    uiCode,                                     // 1
-    uiRoomName,                                 // 2
-    uiHostName,                                 // 3
-    uiTrack,                                    // 4
-    uiQuality,                                  // 5
-    String(uiLaps),                             // 6
-    uiPhase,                                    // 7
-    uiInRoom ? '1' : '0',                       // 8
-    uiIsHost ? '1' : '0',                       // 9
-    uiPublic ? '1' : '0',                       // 10
-    String(uiMaxPlayers),                       // 11
-    String(uiSeats),                            // 12
-    String(uiCountdownEnds ? Math.max(0, Math.ceil((uiCountdownEnds - Date.now()) / 1000)) : 0), // 13
-    globalThis.__stkMpResults || '',            // 14
-    [uiMode, String(uiTimeTarget), String(uiStakeUsdc), uiSettlement].join('|'), // 15
+    uiStatus,
+    uiCode,
+    uiRoomName,
+    uiHostName,
+    uiTrack,
+    uiQuality,
+    String(uiLaps),
+    uiPhase,
+    uiInRoom ? '1' : '0',
+    uiIsHost ? '1' : '0',
+    uiPublic ? '1' : '0',
+    String(uiMaxPlayers),
+    String(uiSeats),
+    String(uiCountdownEnds ? Math.max(0, Math.ceil((uiCountdownEnds - Date.now()) / 1000)) : 0),
+    globalThis.__stkMpResults || '',
+    [uiMode, String(uiTimeTarget), String(uiStakeUsdc), uiSettlement].join('|'),
   ];
   for (const p of uiRoster) {
     lines.push([
@@ -248,6 +223,7 @@ function resetRoomState(status) {
   globalThis.__stkMpResults = '';
   globalThis.__stkMpStart = null;
   globalThis.__stkMpBuf.length = 0;
+  resetRemoteKarts();
   playerId = 0;
   roomConfig = null;
   say(status);
@@ -256,18 +232,24 @@ function resetRoomState(status) {
 function decode(ptr) {
   let end = ptr;
   while (HEAPU8[end] !== 0) end++;
-  // HEAPU8 is backed by SharedArrayBuffer when threads are enabled, and
-  // TextDecoder refuses shared views. Copy into a normal Uint8Array first.
+
   const bytes = new Uint8Array(HEAPU8.subarray(ptr, end));
   return new TextDecoder().decode(bytes);
 }
 
+const LOCAL_STATE_INTERVAL_MS = 100;
+const LOCAL_STATE_HEARTBEAT_MS = 1000;
+let lastLocalStateAt = 0;
+let lastLocalState = null;
+let lastLocalLap = -1;
+
+function q3(n) { return Math.round((Number(n) || 0) * 1000) / 1000; }
+function near(a, b, eps) { return Math.abs(a - b) < eps; }
+
 globalThis.solrallyMp = {
-  // HEAPU8 is a global in the classic Emscripten script; EM_ASM hands C++ string
-  // pointers here as integers.
+
   readCString: decode,
 
-  // Called by the in-game kart picker before create/join and inside the lobby.
   setMyKart(kart) {
     const ident = String(kart || '');
     if (!ident) return false;
@@ -277,7 +259,6 @@ globalThis.solrallyMp = {
     return true;
   },
 
-  // Find Game list.
   uiBrowse() {
     if (!requireSignedIn()) {
       browserStatus = 'Sign in with your Player Account to play online.';
@@ -321,12 +302,32 @@ globalThis.solrallyMp = {
       identity || '', entry);
   },
 
-  // Called from C++ (World update, ~30 Hz) with the local kart's pose.
   publishLocalState(px, py, pz, qx, qy, qz, qw, vx, vy, vz, lap) {
-    sendState([px, py, pz], [qx, qy, qz, qw], [vx, vy, vz], lap, -1);
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const lapNum = Number(lap) || 0;
+    const lapChanged = lapNum !== lastLocalLap;
+    if (!lapChanged && now - lastLocalStateAt < LOCAL_STATE_INTERVAL_MS) return;
+
+    const p = [q3(px), q3(py), q3(pz)];
+    const r = [q3(qx), q3(qy), q3(qz), q3(qw)];
+    const v = [q3(vx), q3(vy), q3(vz)];
+    const prev = lastLocalState;
+    if (prev && !lapChanged && now - lastLocalStateAt < LOCAL_STATE_HEARTBEAT_MS &&
+        near(p[0], prev.p[0], 0.005) && near(p[1], prev.p[1], 0.005) &&
+        near(p[2], prev.p[2], 0.005) &&
+        near(r[0], prev.r[0], 0.002) && near(r[1], prev.r[1], 0.002) &&
+        near(r[2], prev.r[2], 0.002) && near(r[3], prev.r[3], 0.002) &&
+        near(v[0], prev.v[0], 0.01) && near(v[1], prev.v[1], 0.01) &&
+        near(v[2], prev.v[2], 0.01)) {
+      return;
+    }
+
+    lastLocalStateAt = now;
+    lastLocalLap = lapNum;
+    lastLocalState = { p, r, v };
+    sendState(p, r, v, lapNum, -1);
   },
 
-  // Full room configuration from the single in-game multiplayer screen.
   uiCreateRoom(name, roomName, isPublic, maxPlayers, track, quality, laps,
                autoStart, kart, identity, mode = 'race', timeTarget = 0,
                stakeUsdc = 0, entry = 'free') {
@@ -367,7 +368,7 @@ globalThis.solrallyMp = {
       stakeUsdc: stake,
       entry: staked ? 'staked' : 'free',
     }).then((data) => {
-      if (data) say('In room ' + data.code + '. Share the code with friends.');
+      if (data) say('Room created. Waiting for racers.');
     }).catch((e) => say('Create failed: ' + (e && e.message ? e.message : e)));
   },
 
@@ -416,7 +417,6 @@ globalThis.solrallyMp = {
     }).catch((e) => say('Join failed: ' + ((e && e.message) ? e.message : e)));
   },
 
-  // Legacy entry points used by the older room screens.
   uiCreate(name, maxPlayers, track, quality, laps) {
     globalThis.solrallyMp.uiCreateRoom(name, name, true, maxPlayers, track, quality, laps, false, '', '');
   },
@@ -428,8 +428,6 @@ globalThis.solrallyMp = {
     if (!setReady(true)) say('Join a room before readying up.');
   },
 
-  // Called by the race bridge when the local kart crosses the line. The DO
-  // collects these and broadcasts sorted results to every player.
   uiLap(lap, time) { sendLap(lap, time); },
   uiFinish(time, laps = 0, progress = 0) { sendFinish(time, laps, progress); },
 
@@ -456,15 +454,8 @@ globalThis.solrallyMp = {
 
   uiCopyCode() {
     if (!uiCode) return;
-    try { navigator.clipboard.writeText(uiCode); } catch (e) { /* clipboard blocked */ }
-    say('Room code: ' + uiCode);
-  },
-
-  uiShareLink() {
-    if (!uiCode) return;
-    const link = location.origin + location.pathname + '?room=' + encodeURIComponent(uiCode);
-    try { navigator.clipboard.writeText(link); } catch (e) { /* clipboard blocked */ }
-    say('Invite link copied: ' + link);
+    try { navigator.clipboard.writeText(uiCode); } catch (e) {  }
+    say('Room code copied.');
   },
 };
 
@@ -473,21 +464,120 @@ function browserName() {
   return (el && el.value) || 'RACER';
 }
 
-function queueRemoteState(message) {
-  const buf = globalThis.__stkMpBuf;
-  const p = message.p || [0, 0, 0];
-  const r = message.r || [0, 0, 0, 1];
-  const v = message.v || [0, 0, 0];
-  buf.push(
-    message.from | 0,
-    p[0] || 0, p[1] || 0, p[2] || 0,
-    r[0] || 0, r[1] || 0, r[2] || 0, r[3] == null ? 1 : r[3],
-    v[0] || 0, v[1] || 0, v[2] || 0,
-    message.lap | 0
-  );
+const REMOTE_DELAY_MS = 140;
+const REMOTE_STALE_MS = 5000;
+const REMOTE_HISTORY = 5;
+const remoteKarts = new Map();
+let remoteFrame = 0;
+
+const remoteSchedule = (typeof requestAnimationFrame === 'function')
+  ? (fn) => requestAnimationFrame(fn)
+  : (fn) => setTimeout(fn, 33);
+const remoteCancel = (typeof cancelAnimationFrame === 'function')
+  ? (id) => cancelAnimationFrame(id)
+  : (id) => clearTimeout(id);
+
+function remoteSample(message, now) {
+  const p = message.p || [];
+  const r = message.r || [];
+  const v = message.v || [];
+  return {
+    t: now,
+    p: [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0],
+    r: [Number(r[0]) || 0, Number(r[1]) || 0, Number(r[2]) || 0,
+        r[3] == null ? 1 : (Number(r[3]) || 0)],
+    v: [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0],
+    lap: message.lap | 0,
+  };
 }
 
-// ---- Room API -------------------------------------------------------------
+function lerp(a, b, f) { return a + (b - a) * f; }
+
+function pruneRemoteKarts(now) {
+  for (const [id, entry] of remoteKarts) {
+    if (now - entry.seen > REMOTE_STALE_MS) remoteKarts.delete(id);
+  }
+}
+
+function pickRemoteSamples(samples, renderAt) {
+  let a = samples[0];
+  let b = samples[samples.length - 1];
+  if (renderAt <= a.t) return { a, b: a };
+  if (renderAt >= b.t) return { a: b, b };
+  for (let i = 0; i < samples.length - 1; i++) {
+    if (renderAt >= samples[i].t && renderAt <= samples[i + 1].t) {
+      a = samples[i];
+      b = samples[i + 1];
+      break;
+    }
+  }
+  return { a, b };
+}
+
+function pushRemoteFrame(now, buf) {
+  const renderAt = now - REMOTE_DELAY_MS;
+
+  for (const [id, entry] of remoteKarts) {
+    const { a, b } = pickRemoteSamples(entry.samples, renderAt);
+    let f = 0;
+    if (b.t > a.t) f = (renderAt - a.t) / (b.t - a.t);
+    f = Math.min(1, Math.max(0, f));
+
+    let ar = a.r, br = b.r;
+    if (ar[0] * br[0] + ar[1] * br[1] + ar[2] * br[2] + ar[3] * br[3] < 0) {
+      br = [-br[0], -br[1], -br[2], -br[3]];
+    }
+    let qx = lerp(ar[0], br[0], f);
+    let qy = lerp(ar[1], br[1], f);
+    let qz = lerp(ar[2], br[2], f);
+    let qw = lerp(ar[3], br[3], f);
+    const len = Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw) || 1;
+    qx /= len; qy /= len; qz /= len; qw /= len;
+
+    buf.push(
+      id,
+      lerp(a.p[0], b.p[0], f), lerp(a.p[1], b.p[1], f), lerp(a.p[2], b.p[2], f),
+      qx, qy, qz, qw,
+      lerp(a.v[0], b.v[0], f), lerp(a.v[1], b.v[1], f), lerp(a.v[2], b.v[2], f),
+      b.lap | 0
+    );
+  }
+}
+
+function pumpRemoteKarts() {
+  remoteFrame = 0;
+  const now = performance.now();
+  pruneRemoteKarts(now);
+
+  const buf = globalThis.__stkMpBuf;
+  if (Array.isArray(buf) && buf.length === 0 && remoteKarts.size) {
+    pushRemoteFrame(now, buf);
+  }
+  if (remoteKarts.size) remoteFrame = remoteSchedule(pumpRemoteKarts);
+}
+
+function resetRemoteKarts() {
+  if (remoteFrame) remoteCancel(remoteFrame);
+  remoteFrame = 0;
+  remoteKarts.clear();
+}
+
+function queueRemoteState(message) {
+  const id = message.from | 0;
+  if (id <= 0) return;
+
+  const now = performance.now();
+  const sample = remoteSample(message, now);
+  const entry = remoteKarts.get(id);
+  if (entry) {
+    entry.samples.push(sample);
+    if (entry.samples.length > REMOTE_HISTORY) entry.samples.shift();
+    entry.seen = now;
+  } else {
+    remoteKarts.set(id, { samples: [sample], seen: now });
+  }
+  if (!remoteFrame) remoteFrame = remoteSchedule(pumpRemoteKarts);
+}
 
 export async function createRoom({ host, name, public: isPublic = true, maxPlayers = 4,
                                    track = 'any', quality = 'low', laps = 3,
@@ -519,8 +609,7 @@ export async function listRooms() {
     r && r.public !== false && JOINABLE_PHASES.includes(r.phase || 'WAITING'));
   if (!browserRooms.length)
   {
-    // A blank-but-present line makes the C++ browser poller clear the status
-    // label; a completely empty blob is ignored by refreshBrowser().
+
     browserStatus = ' ';
   }
   else
@@ -532,8 +621,6 @@ export async function listRooms() {
   return browserRooms;
 }
 
-// A dropped socket restores the same seat with the session token returned in
-// `welcome`. Give up after a few tries so a closed room cannot loop forever.
 function scheduleReconnect(reason) {
   if (!lastConnect || !globalThis.__stkMpSession || reconnectAttempts >= 3) return;
   if (reason === 'room closed' || reason === 'left room') return;
@@ -591,7 +678,7 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         uiRoster = message.players || [];
         uiIsHost = uiRoster.some((p) => p.id === playerId && p.isHost);
         syncLocalKart(message.players);
-        say('In room ' + uiCode + '. Share the code with friends.');
+        say('In the room. Pick a kart and ready up.');
         if (globalThis.__stkMpMyKart)
           send({ t: 'kart', kart: globalThis.__stkMpMyKart, wallet: walletAddress() || lastConnect.wallet || '' });
         emit('welcome', { you: playerId, room: roomConfig, players: message.players });
@@ -634,16 +721,14 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         roomConfig = { ...(roomConfig || {}), ...message };
         uiPhase = message.phase || 'RACING';
         uiCountdownEnds = 0;
-        // Hand the race parameters to the C++ bridge. C++ polls this every
-        // frame and launches the race from wherever the player currently is.
-        // The kart comes from the server roster so a guest who changed karts
-        // in the lobby still starts with the kart they selected.
+
         const localKart = syncLocalKart(message.players || uiRoster);
         globalThis.__stkMpStart = { track: message.track, laps: message.laps,
                                     kart: localKart,
                                     mode: message.mode || uiMode || 'race',
                                     timeTarget: Number(message.timeTarget) || uiTimeTarget || 0 };
         globalThis.__stkMpBuf.length = 0;
+        resetRemoteKarts();
         uiMode = message.mode || uiMode || 'race';
         uiTimeTarget = Number(message.timeTarget) || uiTimeTarget || 0;
         uiStatus = uiMode === 'lap_trial'
@@ -679,6 +764,7 @@ export function connect({ code, name, quality, token = '', identity = '', sessio
         globalThis.__stkMpResults = '';
         globalThis.__stkMpStart = null;
         globalThis.__stkMpBuf.length = 0;
+        resetRemoteKarts();
         say('Rematch lobby. Change karts and ready up.');
         emit('rematch', message);
         break;
@@ -750,12 +836,10 @@ export function getPlayerId() { return playerId; }
 export function getRoomConfig() { return roomConfig; }
 export function isConnected() { return !!socket && socket.readyState === WebSocket.OPEN; }
 
-// Refresh the countdown seconds shown in the GUI without a server message.
 setInterval(() => { if (uiCountdownEnds) publishUi(); }, 1000);
 
 publishUi();
 publishBrowser();
 
-// Invitation links (?room=CODE) prefill the code field in the game lobby.
 const inviteCode = new URLSearchParams(location.search).get('room');
 if (inviteCode) globalThis.__stkMpInviteCode = inviteCode.toUpperCase();

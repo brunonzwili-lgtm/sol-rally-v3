@@ -1,9 +1,3 @@
-// Arc USDC staking helper for Sol Rally.
-//
-// The browser only builds calldata and asks Privy's embedded Ethereum wallet
-// to sign it. The escrow contract (arc/contracts/SolRallyStakes.sol) trusts a
-// room operator for settlement; this module never decides winners.
-
 import { ARC, USDC_ADDRESS, STAKES_ADDRESS, stakesConfigured } from './arc-config.js';
 
 const SELECTOR_APPROVE = '095ea7b3';
@@ -21,7 +15,6 @@ function addr32(address) {
   return clean.padStart(64, '0');
 }
 
-/** Stable bytes32 room id shared with the operator script. */
 export function roomIdForCode(code) {
   const bytes = new Uint8Array(32);
   const prefix = new TextEncoder().encode('SOLRALLY');
@@ -57,7 +50,7 @@ export async function ensureArc(provider) {
       params: [{ chainId: ARC.chainIdHex }],
     });
   } catch (error) {
-    // 4902: the chain is not known to the wallet yet.
+
     if (!error || Number(error.code) !== 4902) throw error;
     await p.request({
       method: 'wallet_addEthereumChain',
@@ -125,7 +118,6 @@ export async function approveUsdc(amountUnits, provider) {
   return { from, hash };
 }
 
-/** Approve (when needed) and pay one staked seat for a room code. */
 export async function joinStake(code, amountUnits, provider) {
   if (!stakesConfigured()) throw new Error('Staking contract is not deployed yet');
   const p = await ensureArc(provider);

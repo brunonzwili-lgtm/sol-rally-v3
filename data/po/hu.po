@@ -16,7 +16,7 @@
 # Viktor Busanszki <viktorbusanszki@gmail.com>, 2015
 msgid ""
 msgstr ""
-"Project-Id-Version: Sol Rally\n"
+"Project-Id-Version: Arc Rally\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-06-16 01:41+0800\n"
 "PO-Revision-Date: 2015-02-15 01:58+0000\n"
@@ -37,8 +37,8 @@ msgid "Game data extraction error"
 msgstr "Játékadat-kibontási hiba"
 
 #. I18N: In Android UI, po_extract_error_msg
-msgid "Check remaining device space or reinstall Sol Rally."
-msgstr "Nézd meg az eszköz fennmaradó lemezterületét, vagy telepítsd újra a Sol Rally programot."
+msgid "Check remaining device space or reinstall Arc Rally."
+msgstr "Nézd meg az eszköz fennmaradó lemezterületét, vagy telepítsd újra a Arc Rally programot."
 
 #. I18N: In Android UI, po_quit
 #. I18N: ./data/gui/screens/main_menu.stkgui
@@ -1004,8 +1004,8 @@ msgid "Continue"
 msgstr "Folytatás"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
-msgid "Sol Rally Addons"
-msgstr "Sol Rally kiegészítők"
+msgid "Arc Rally Addons"
+msgstr "Arc Rally kiegészítők"
 
 #. I18N: ./data/gui/screens/addons_screen.stkgui
 #. I18N: In addons screen, in the filtering bar, to enable a filter that will
@@ -1296,8 +1296,8 @@ msgstr "Nagydíj mentése"
 #. I18N: ./data/gui/screens/help5.stkgui
 #. I18N: ./data/gui/screens/help6.stkgui
 #. I18N: ./data/gui/screens/help7.stkgui
-msgid "Sol Rally Help"
-msgstr "Sol Rally súgó"
+msgid "Arc Rally Help"
+msgstr "Arc Rally súgó"
 
 #. I18N: ./data/gui/screens/help1.stkgui
 #. I18N: Tab in help menu
@@ -1456,8 +1456,8 @@ msgid "* Current key bindings can be seen/changed in the Options menu"
 msgstr "* A jelenlegi billentyűkiosztások a Beállítások menüben tekinthetők meg vagy módosíthatók"
 
 #. I18N: ./data/gui/screens/help2.stkgui
-msgid "Sol Rally features several game modes:"
-msgstr "A Sol Rally számos játékmódot nyújt:"
+msgid "Arc Rally features several game modes:"
+msgstr "A Arc Rally számos játékmódot nyújt:"
 
 #. I18N: ./data/gui/screens/help2.stkgui
 #. I18N: In the help menu
@@ -1677,8 +1677,8 @@ msgstr "Ha elég közel követsz egy másik gokartot néhány másodpercig, akko
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
-msgid "Sol Rally can be played in multiplayer mode online...:"
-msgstr "A Sol Rally játszható többszemélyes módban az interneten…:"
+msgid "Arc Rally can be played in multiplayer mode online...:"
+msgstr "A Arc Rally játszható többszemélyes módban az interneten…:"
 
 #. I18N: ./data/gui/screens/help7.stkgui
 #. I18N: In the help menu
@@ -2036,8 +2036,8 @@ msgstr "Felhasználókeresés"
 #. I18N: ./data/gui/screens/options_ui.stkgui
 #. I18N: ./data/gui/screens/options_video.stkgui
 #. I18N: ./data/gui/screens/user_screen_tab.stkgui
-msgid "Sol Rally Options"
-msgstr "Sol Rally beállítások"
+msgid "Arc Rally Options"
+msgstr "Arc Rally beállítások"
 
 #. I18N: ./data/gui/screens/options_audio.stkgui
 #. I18N: Section in the settings menu
@@ -2796,8 +2796,8 @@ msgid "Completed achievement \"%s\"."
 msgstr "Befejezett teljesítmény: „%s”."
 
 #: src/addons/addons_manager.cpp:111 src/addons/news_manager.cpp:343
-msgid "Failed to connect to the Sol Rally add-ons server."
-msgstr "Nem sikerült a Sol Rally kiegészítő-kiszolgálóhoz való kapcsolódás."
+msgid "Failed to connect to the Arc Rally add-ons server."
+msgstr "Nem sikerült a Arc Rally kiegészítő-kiszolgálóhoz való kapcsolódás."
 
 #: src/addons/news_manager.cpp:180
 #, c-format
@@ -3637,12 +3637,12 @@ msgstr "%s kilépett a játékból."
 
 #: src/main.cpp:2034
 msgid ""
-"Sol Rally may connect to a server to download add-ons and notify you of "
+"Arc Rally may connect to a server to download add-ons and notify you of "
 "updates. Please read our privacy policy at https://solrally.invalid/Privacy."
 " Would you like this feature to be enabled? (To change this setting at a "
 "later time, go to options, select tab 'General', and edit \"Connect to the "
 "Internet\")."
-msgstr "A Sol Rally csatlakozhat egy kiszolgálóhoz kiegészítők letöltéséhez, és a értesít a frissítésekről. Olvasd el az adatvédelmi irányelveinket a https://solrally.invalid/Privacy angol nyelvű oldalon. Szeretnéd ezt a szolgáltatást engedélyezni? (Ezen beállítás későbbi megváltoztatásához menj a beállításokhoz, válaszd az „Általános” lapot, és szerkeszd a „Csatlakozás az Internethez” beállítást)."
+msgstr "A Arc Rally csatlakozhat egy kiszolgálóhoz kiegészítők letöltéséhez, és a értesít a frissítésekről. Olvasd el az adatvédelmi irányelveinket a https://solrally.invalid/Privacy angol nyelvű oldalon. Szeretnéd ezt a szolgáltatást engedélyezni? (Ezen beállítás későbbi megváltoztatásához menj a beállításokhoz, válaszd az „Általános” lapot, és szerkeszd a „Csatlakozás az Internethez” beállítást)."
 
 #: src/main.cpp:2386
 msgid "Your screen resolution is too low to run STK."
@@ -3657,9 +3657,9 @@ msgstr "Az illesztőprogramod verziója túl régi. Kérlek telepítsd a legfris
 #, c-format
 msgid ""
 "Your graphics driver appears to be very old. Please check if an update is "
-"available. Sol Rally recommends a driver supporting %s or better. The "
+"available. Arc Rally recommends a driver supporting %s or better. The "
 "game will likely still run, but in a reduced-graphics mode."
-msgstr "A grafikus illesztőprogramod nagyon réginek tűnik. Nézd meg, hogy van-e elérhető frissítés. A Sol Rally olyan illesztőprogramot javasol, amely %s vagy jobb támogatással rendelkezik. A játék valószínűleg még futni fog, de csak csökkentett grafikus módban."
+msgstr "A grafikus illesztőprogramod nagyon réginek tűnik. Nézd meg, hogy van-e elérhető frissítés. A Arc Rally olyan illesztőprogramot javasol, amely %s vagy jobb támogatással rendelkezik. A játék valószínűleg még futni fog, de csak csökkentett grafikus módban."
 
 #: src/main_loop.cpp:480 src/network/protocols/client_lobby.cpp:128
 msgid "Server connection timed out."
@@ -4131,9 +4131,9 @@ msgstr "Kérlek várj, amíg a kiegészítők frissítésre kerülnek"
 #: src/states_screens/main_menu_screen.cpp:631
 msgid ""
 "Sorry, an error occurred while contacting the add-ons website. Make sure you"
-" are connected to the Internet and that Sol Rally is not blocked by a "
+" are connected to the Internet and that Arc Rally is not blocked by a "
 "firewall"
-msgstr "Sajnos egy hiba történt a kiegészítők oldalának elérése közben. Ellenőrizd, hogy csatlakoztál-e az Internethez, és hogy a tűzfal nem blokkolja-e a Sol Rally programot."
+msgstr "Sajnos egy hiba történt a kiegészítők oldalának elérése közben. Ellenőrizd, hogy csatlakoztál-e az Internethez, és hogy a tűzfal nem blokkolja-e a Arc Rally programot."
 
 #: src/states_screens/arenas_screen.cpp:278
 #: src/states_screens/arenas_screen.cpp:330
@@ -4721,17 +4721,17 @@ msgstr "Magas"
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:108
 msgid ""
-"Sol Rally will download full assets (including high quality textures and "
+"Arc Rally will download full assets (including high quality textures and "
 "music) for better gaming experience, this will use your mobile data if you "
 "don't have a wifi connection."
-msgstr "A Sol Rally program le fogja tölteni a teljes adatelemet (beleértve a jó minőségű textúrákat és zenét) a jobb játékélményhez. Ez a mobil adatforgalmadat fogja használni, ha nincs Wi-Fi kapcsolatod."
+msgstr "A Arc Rally program le fogja tölteni a teljes adatelemet (beleértve a jó minőségű textúrákat és zenét) a jobb játékélményhez. Ez a mobil adatforgalmadat fogja használni, ha nincs Wi-Fi kapcsolatod."
 
 #. I18N: In download assets dialog
 #: src/states_screens/dialogs/download_assets.cpp:116
 msgid ""
-"Sol Rally will download full assets (including high quality textures and "
+"Arc Rally will download full assets (including high quality textures and "
 "music) for better gaming experience."
-msgstr "A Sol Rally program le fogja tölteni a teljes adatelemet (beleértve a jó minőségű textúrákat és zenét) a jobb játékélményhez."
+msgstr "A Arc Rally program le fogja tölteni a teljes adatelemet (beleértve a jó minőségű textúrákat és zenét) a jobb játékélményhez."
 
 #: src/states_screens/dialogs/enter_address_dialog.cpp:42
 msgid ""
@@ -4975,11 +4975,11 @@ msgstr "A felhasználónév és/vagy az e-mail cím érvénytelen."
 #: src/states_screens/dialogs/registration_dialog.cpp:42
 #, c-format
 msgid ""
-"Please read the terms and conditions for Sol Rally at '%s'. You must "
+"Please read the terms and conditions for Arc Rally at '%s'. You must "
 "agree to these terms in order to register an account for STK. If you have "
 "any questions or comments regarding these terms, one of the members of the "
 "development team would gladly assist you."
-msgstr "Olvasd el a Sol Rally felhasználási feltételeit ezen az oldalon: %s. El kell fogadnod ezeket a feltételeket annak érdekében, hogy regisztrálj egy STK fiókot. Ha bármilyen kérdésed vagy megjegyzésed van ezekkel a feltételekkel kapcsolatban, akkor a fejlesztői csapat tagjainak egyike szívesen segít neked."
+msgstr "Olvasd el a Arc Rally felhasználási feltételeit ezen az oldalon: %s. El kell fogadnod ezeket a feltételeket annak érdekében, hogy regisztrálj egy STK fiókot. Ha bármilyen kérdésed vagy megjegyzésed van ezekkel a feltételekkel kapcsolatban, akkor a fejlesztői csapat tagjainak egyike szívesen segít neked."
 
 #. I18N: In the Select challenge dialog
 #: src/states_screens/dialogs/select_challenge.cpp:60
@@ -6427,11 +6427,11 @@ msgstr "tux;játék;verseny;"
 
 #: solrally.appdata.xml:8
 msgid ""
-"Karts. Nitro. Action! Sol Rally is a 3D open-source arcade racer with a "
+"Karts. Nitro. Action! Arc Rally is a 3D open-source arcade racer with a "
 "variety of characters, tracks, and modes to play. Our aim is to create a "
 "game that is more fun than realistic, and provide an enjoyable experience "
 "for all ages."
-msgstr "Gokartok. Nitró. Akcíó! A Sol Rally egy 3D-s, nyílt forráskódú versenyjáték számos karakterrel, pályával és játékmóddal. A célunk, hogy a játék szórakoztatóbb legyen, mintsem valósághű, és szórakoztató élményt nyújtson minden korosztálynak."
+msgstr "Gokartok. Nitró. Akcíó! A Arc Rally egy 3D-s, nyílt forráskódú versenyjáték számos karakterrel, pályával és játékmóddal. A célunk, hogy a játék szórakoztatóbb legyen, mintsem valósághű, és szórakoztató élményt nyújtson minden korosztálynak."
 
 #: solrally.appdata.xml:11
 msgid ""
@@ -6457,10 +6457,10 @@ msgstr "A játékban nincsenek reklámok."
 
 #: solrally.appdata.xml:20
 msgid ""
-"This is an unstable version of Sol Rally that contains latest "
+"This is an unstable version of Arc Rally that contains latest "
 "improvements. It is released mainly for testing, to make stable STK as good "
 "as possible."
-msgstr "Ez a Sol Rally nem stabil verziója, amely a legújabb fejlesztéseket tartalmazza. Főként tesztelési céllal lett kiadva, hogy a stabil Sol Rally a lehető legjobb legyen."
+msgstr "Ez a Arc Rally nem stabil verziója, amely a legújabb fejlesztéseket tartalmazza. Főként tesztelési céllal lett kiadva, hogy a stabil Arc Rally a lehető legjobb legyen."
 
 #: solrally.appdata.xml:23
 msgid ""
@@ -6473,5 +6473,5 @@ msgid "If you need more stability, consider using the stable version: %s"
 msgstr "Ha nagyobb stabilitásra van szükséged, akkor fontold meg a stabil verzió használatát: %s"
 
 #: solrally.appdata.xml:44
-msgid "Sol Rally Team"
-msgstr "A Sol Rally csapat"
+msgid "Arc Rally Team"
+msgstr "A Arc Rally csapat"

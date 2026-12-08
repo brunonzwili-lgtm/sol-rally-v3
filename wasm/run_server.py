@@ -19,12 +19,8 @@ class Handler(server.SimpleHTTPRequestHandler):
 
   def end_headers(self):
     # The game needs a cross-origin-isolated document for SharedArrayBuffer.
-    # The standalone kart store does not; COEP blocks Privy's embedded-wallet
-    # iframe, which has no CORP header of its own.
-    path = self.path.split('?', 1)[0]
-    if path != '/kart-store.html':
-      self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-      self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+    self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+    self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
     # Never let the browser reuse a stale script.js or asset chunk between
     # reloads; a cached script.js keeps an old data_version and silently
     # re-uses the previous IndexedDB assets.

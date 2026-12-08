@@ -466,7 +466,10 @@ void TrackInfoScreen::updateHighScores()
         return;
 
     // Neon leaderboard is pulled asynchronously in onUpdate(); show a
-    // placeholder until the first batch of records lands.
+    // placeholder until the first batch of records lands. Clearing m_loaded
+    // makes the next tick re-query: the rows are keyed by mode and track, so
+    // a mode change must not keep showing the previous mode's records.
+    m_loaded = false;
     m_highscore_label->setText(_("Leaderboard"), false);
     m_highscore_entries->clear();
 
@@ -510,13 +513,12 @@ void TrackInfoScreen::refreshList()
         return;
 
     std::string blob;
-    if (!NightBridge::pollLeaderboard(blob))
+    if (!NightBridge::pollLeaderboard(blob, m_track->getIdent(),
+                                      RaceManager::get()->getMinorModeName()))
         return;
     m_loaded = true;
 
     m_highscore_entries->clear();
-
-    std::string trackName = StringUtils::wideToUtf8(m_track->getName());
 
     if (blob.empty() || blob == "__EMPTY__")
     {
@@ -547,19 +549,6 @@ void TrackInfoScreen::refreshList()
     while (std::getline(in, line))
     {
         if (line.empty())
-            continue;
-        std::string first = line;
-        size_t sep = first.find("  |  ");
-        if (sep != std::string::npos)
-            first = first.substr(0, sep);
-        while (!first.empty() && (first.front() == ' ' || first.front() == '\t')) first.erase(first.begin());
-        while (!first.empty() && (first.back() == ' ' || first.back() == '\t')) first.pop_back();
-        // Match leniently: case-insensitive contains either way, so a
-        // slightly different track label still shows the relevant records.
-        std::string a = first, b = trackName;
-        std::transform(a.begin(), a.end(), a.begin(), ::tolower);
-        std::transform(b.begin(), b.end(), b.begin(), ::tolower);
-        if (!trackName.empty() && a.find(b) == std::string::npos && b.find(a) == std::string::npos)
             continue;
 
         any = true;

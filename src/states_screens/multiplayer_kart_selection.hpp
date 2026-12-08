@@ -1,4 +1,4 @@
-// Kart selection for Sol Rally online rooms. Reuses the stock kart picker but
+// Kart selection for Arc Rally online rooms. Reuses the stock kart picker but
 // sends the player to the room lobby (not the normal race-setup screen) once
 // the kart is confirmed.
 

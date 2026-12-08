@@ -190,10 +190,22 @@ other than this local session, rotate it in the Privy dashboard.
 - The nickname field was removed from the login/account page. Nicknames are now
   set in-game: a first-time social sign-in parks a suggested name and the game
   shows the nickname gate over the main menu until the player saves it.
-- On sign-in `adoptUser()` derives a nickname from the sign-in email local part
-  (falling back to the Privy profile name) and writes it to the shared session
-  via `setPrivySession()`. `showSignedIn()` only shows the current session
-  nickname in the account line.
+- On sign-in `adoptUser()` uses the saved nickname first. The email-derived
+  `[SR-XXXXXX] email-name` suggestion is only used for a genuinely new identity,
+  so a returning player never falls back to the email prefix. If a known
+  identity has no recoverable nickname, the gate reopens instead of silently
+  adopting the email.
+- Pending suggestions are scoped to one Privy identity (`pendingNickname(id)`),
+  so signing in with a second account in the same browser cannot inherit the
+  first account's unconfirmed name.
+- `db.js` re-reads `solrally_session` from localStorage before every identity
+  write (`liveSession()`). The sign-in happens in the login iframe, which has a
+  separate JS context, so the parent window's module-level `session` can be
+  null/stale. Without this, saving the gate nickname never reached storage,
+  never marked the identity known and never registered it in Neon.
+- `isKnownPrivyUser()` now selects and caches the real nickname from Neon instead
+  of marking the identity known with an empty name (which used to cause the
+  email-prefix fallback).
 - `emailFromUser()` reads Privy's real email shapes: `user.email.address`,
   provider emails such as `user.google.email`, and `linkedAccounts` entries of
   `type:'email'` with `address`. This fixes rows where email was blank.
@@ -231,9 +243,7 @@ other than this local session, rotate it in the Privy dashboard.
 - Sign-out also posts `solrally-signed-out` to the game window, which clears its
   own session/flag. The overlay stays open so the player can set a nickname
   immediately after signing out.
-- Cache versions: `script.js?v=172` (`data_version=154`,
-  `multiplayer.js?v=115`), `privy-auth.js?v=19`, `privy-login.js?v=13`,
-  `privy-config.js?v=1`, `db.js?v=110`, `solrally.js?v=137`.
+- Cache versions: `script.js?v=181` (`data_version=167`, `multiplayer.js?v=121`), `privy-auth.js?v=20`, `privy-login.js?v=14`, `privy-config.js?v=1`, `db.js?v=111`, `solrally.js?v=149`.
 - First-time social sign-in: `adoptUser()` checks `api.isKnownPrivyUser()`.
   New Privy identities get a suggested `[SR-XXXXXX] email-name` nickname parked
   in localStorage; the game shows it as a placeholder in a small modal over the

@@ -298,6 +298,36 @@ Here you can configure advanced theming rules for this skin
 <element type="secondary_button" state="deactivated" common="y" image="secondary_button_deactivated.png"
       left_border="26" right_border="26" top_border="18" bottom_border="18"
       preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+
+<!-- Arc Rally lobby action buttons: green Ready, red Close, grey Leave.
+     Start reuses the orange primary_button art. -->
+<element type="ready_button" state="neutral" common="y" image="ready_button.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="ready_button" state="focused" common="y" image="ready_button_focus.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="ready_button" state="deactivated" common="y" image="ready_button_deactivated.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="close_button" state="neutral" common="y" image="close_button.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="close_button" state="focused" common="y" image="close_button_focus.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="close_button" state="deactivated" common="y" image="close_button_deactivated.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="leave_button" state="neutral" common="y" image="leave_button.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="leave_button" state="focused" common="y" image="leave_button_focus.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
+<element type="leave_button" state="deactivated" common="y" image="leave_button_deactivated.png"
+      left_border="26" right_border="26" top_border="18" bottom_border="18"
+      preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>
 <element type="roomcard" state="neutral" common="y" image="roomcard.png"
       left_border="22" right_border="22" top_border="16" bottom_border="16"
       preserve_h_aspect_ratios="false" hborder_out_portion="0" vborder_out_portion="0"/>

@@ -2,5 +2,6 @@
 /prefix/
 /emsdk/
 /web/game
+/web/icon-preview
 /web/config.json
 .vercel

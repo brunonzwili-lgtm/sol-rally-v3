@@ -571,6 +571,7 @@ public:
             case MINOR_MODE_CAPTURE_THE_FLAG: return "ctf";
             case MINOR_MODE_EASTER_EGG:     return "egg-hunt";
             case MINOR_MODE_SOCCER:         return "soccer";
+            case MINOR_MODE_LAP_TRIAL:      return "lap-trial";
             default: assert(false);         return "";
         }
     }

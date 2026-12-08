@@ -35,7 +35,7 @@ void NightLeaderboard::beforeAddingWidget()
     if (m_list != NULL)
     {
         m_list->clearColumns();
-        m_list->addColumn(_("Race records on Neon"), 1);
+        m_list->addColumn(_("Records on Neon"), 1);
     }
 }   // beforeAddingWidget
 
@@ -89,7 +89,7 @@ void NightLeaderboard::refreshList()
     // The query is still in flight most of the time we get here; pollLeaderboard
     // returns false and we simply try again on the next tick.
     std::string blob;
-    if (!NightBridge::pollLeaderboard(blob))
+    if (!NightBridge::pollLeaderboard(blob, "", ""))
         return;
 
     m_list->clear();

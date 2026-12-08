@@ -1,23 +1,19 @@
-// privy-login.js - dedicated sign-in / sign-up screen for Sol Rally.
 import {
   cfg, configured, getClient, existingUser, adoptUser,
   startOAuth, ensureWallets, signOutPrivy, setUiStatus
-} from '/privy-auth.js?v=19';
+} from '/privy-auth.js?v=21';
 
 const $ = function (id) { return document.getElementById(id); };
-// When embedded in the game, the back/continue links close the overlay
-// instead of navigating away from the running game.
+
 const INGAME = new URLSearchParams(location.search).has('ingame');
 let client = null;
-let pending = null; // {type: 'email' | 'sms', value}
+let pending = null;
 
 const LABELS = {
   google: 'Google', apple: 'Apple', twitter: 'X (Twitter)', discord: 'Discord',
   github: 'GitHub', farcaster: 'Farcaster', linkedin: 'LinkedIn', tiktok: 'TikTok'
 };
 
-// Inline brand marks so the buttons show a real logo like other sign-in UIs.
-// They are plain SVG, so no extra network requests or third-party scripts.
 const ICONS = {
   google: '<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">' +
     '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
@@ -50,9 +46,7 @@ function buildSocialButtons() {
     label.textContent = 'Continue with ' + (LABELS[provider] || provider);
     b.appendChild(label);
     b.addEventListener('click', function () {
-      // The provider pages refuse to load in an iframe, so in-game sign-in
-      // uses a real top-level popup. Open it synchronously with the click or
-      // the browser's popup blocker will reject it.
+
       let popup = null;
       if (INGAME) {
         popup = window.open('', '_blank');
@@ -86,7 +80,6 @@ async function showSignedIn(user) {
   return user;
 }
 
-// The SDK exposes auth.email for email OTP and auth.phone for SMS OTP.
 function authApi(type) { return client.auth[type === 'sms' ? 'phone' : 'email']; }
 
 function otpStart(type) {
@@ -145,16 +138,12 @@ $('sign_out').addEventListener('click', function () {
     $('signed_in').hidden = true;
     $('signed_out').hidden = false;
     status('Signed out');
-    // Keep the game window's JS context in sync; its in-memory session and
-    // sign-in flag are separate from this iframe's.
+
     if (INGAME && window.parent && window.parent !== window)
       window.parent.postMessage({ type: 'solrally-signed-out' }, '*');
   });
 });
 
-// The OAuth callback publishes this on a BroadcastChannel because COOP severs
-// window.opener during the cross-origin hop. Restore the shared session so the
-// signed-in card is shown (briefly, before the game closes the overlay).
 try {
   const channel = new BroadcastChannel('solrally-auth');
   channel.onmessage = function (e) {
@@ -172,9 +161,6 @@ window.addEventListener('storage', function (e) {
 });
 if (new URLSearchParams(location.search).has('oauth')) status('Signed in successfully');
 
-// In-game mode: the only remaining link is inside the signed-in card. Point it
-// at the parent overlay so it closes the Player Account screen. There is no
-// "Back to game" link any more, so guests cannot leave the sign-in screen.
 if (INGAME) {
   const link = document.querySelector('a.link');
   if (link) {

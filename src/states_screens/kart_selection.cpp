@@ -782,8 +782,8 @@ bool KartSelectionScreen::playerQuit(StateManager::ActivePlayer* player)
 
 void KartSelectionScreen::onUpdate(float delta)
 {
-    // Kart selection is presentation-only: the Kart Market is a cosmetic
-    // catalog, and no entitlement rebuild interrupts input here.
+    // Kart selection is presentation-only: every kart is available and no
+    // entitlement check runs here.
     // Dispatch the onUpdate event to each kart, so they can perform their
     // animation if any
     const int amount = m_kart_widgets.size();
@@ -821,8 +821,8 @@ void KartSelectionScreen::playerConfirm(const int player_id)
     { // Random kart only, do nothing
         return;
     }
-    // Sol Rally sells cosmetics, not stats. All karts are selectable in the
-    // kart screen; ownership is handled by the Kart Market and the room relay.
+    // Arc Rally karts are cosmetic only. All karts are selectable in the
+    // kart screen.
     if (m_kart_widgets[player_id].getKartInternalName().size() == 0 ||
         m_kart_widgets[player_id].getKartInternalName() == RibbonWidget::NO_ITEM_ID)
     {

@@ -13,7 +13,10 @@ same race together and sees each other driving.
 - In-game room UI (MULTIPLAYER button): **verified in two browsers** — create,
   join, roster, host start, and `__stkMpStart` handoff all work.
 - C++ bridge (`src/utils/multiplayer_bridge.*`, network-mode `GhostKart`):
-  rebuilt into `solrally.wasm` for v87. Pending in-game two-browser driving test.
+  shipped in the live build; both clients see and drive around each other.
+- Free-tier shaping: **verified against the deployed Worker** — a client sending
+  at 50 Hz is relayed at 10/s per player (80 ms server clamp), and the browser
+  interpolates the 10 Hz stream so remote karts still move smoothly.
 
 ## Architecture
 
@@ -36,6 +39,25 @@ Cloudflare Durable Objects are a good fit: a room is naturally a single isolated
 stateful object, WebSockets are handled natively, and there is no separate Redis
 or database to operate.
 
+## Free-tier shaping
+
+Incoming WebSocket messages are billed at a 20:1 ratio against the Workers Free
+allowance (100,000 requests/day); outgoing relay messages are free. The service
+therefore shapes the *sender* side:
+
+- The game client publishes state at 10 Hz instead of the render rate, skips
+  identical idle frames, and interpolates remote karts client-side so the lower
+  packet rate still looks smooth.
+- The room server clamps state to one message per 80 ms per player, so a cached
+  or modified client sending at 30 Hz is still limited.
+- Lobby messages (ready/kart/start/...) are capped at 40 per 5 s per player and
+  a single frame above 4 KB is dropped.
+- Room creation is admitted by the registry: at most 40 live rooms and 8 new
+  rooms per IP per hour. Rooms already close after 10 minutes with no players.
+
+At 10 Hz a full four-player room costs roughly 2 requests/second, so the daily
+free request allowance covers about 13 room-hours of continuous racing.
+
 ## Files
 
 - `worker.js` — Worker + `RoomDurableObject` (room create/join/relay).
@@ -52,7 +74,7 @@ Client to server (JSON):
 | `kart` | `kart: string` | set/change own kart (waiting/full only) |
 | `track` | `track, laps` | host-only track change before the race |
 | `start` | — | host-only; validates 2+ ready players and starts countdown |
-| `state` | `p, r, v, lap, item` | local kart transform, throttled to 25 Hz server-side |
+| `state` | `p, r, v, lap, item` | local kart transform; client sends at 10 Hz, server clamps to 80 ms |
 | `lap` | `lap, time` | lap completed |
 | `finish` | `time` | race finished (sent once by the race bridge) |
 | `rematch` | — | host-only; returns a finished room to the lobby |
@@ -84,18 +106,16 @@ Scotland). A room therefore pins a `quality` tier and `track` at creation, and
 the WebSocket join rejects players on a different tier. Without this rule a
 player could join a room whose track their browser never downloaded.
 
-## Remaining work
+## Free-tier limits to watch
 
-1. Verify `wasm/rebuild.sh` works unchanged (gate for everything below).
-2. Add C++ bridge hooks:
-   - publish local kart transform/velocity each frame to JS,
-   - create/update/remove remote ghost karts from JS-provided state,
-   - expose a `startNetworkRace(track, laps, seed, players)` entry point.
-3. Rebuild `solrally.wasm` and reapply the shipped JS patches/branding rename.
-4. Add a room UI to `wasm/web` (create / join / roster / ready / start).
-5. Wire the Worker URL into `config.json` alongside the existing websocket keys.
-6. Test with the standalone client, then in-game with two browsers.
-7. Submit finished laps to Neon as usual; the room server only ranks the race.
+1. Requests: 100k/day. A 4-player room at 10 Hz is ~2 req/s, so plan for roughly
+   13 room-hours/day across all rooms.
+2. Duration: 13k GB-s/day at 128 MB. A connected room bills while accepted, so
+   idle rooms are closed after 10 minutes and the client does not keep a socket
+   open outside the room screen.
+3. WebSocket hibernation is the next big lever if traffic outgrows the free
+   tier; it needs the room state to move from the in-memory `sessions` map to
+   `state.acceptWebSocket()` + storage.
 
 ## Setup
 

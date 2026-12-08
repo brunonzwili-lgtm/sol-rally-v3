@@ -11,6 +11,10 @@
 #include "utils/multiplayer_bridge.hpp"
 
 #include "config/player_manager.hpp"
+#include "guiengine/engine.hpp"
+#include "network/network_config.hpp"
+#include "states_screens/multiplayer_lobby.hpp"
+#include "utils/string_utils.hpp"
 #include "config/user_config.hpp"
 #include "input/device_manager.hpp"
 #include "input/input_device.hpp"
@@ -666,7 +670,8 @@ void MultiplayerBridge::expireStaleKarts()
 void MultiplayerBridge::publishLocalState()
 {
 #ifdef __EMSCRIPTEN__
-    // Publish at roughly 30 Hz (the Worker caps relays at 25 Hz per player).
+    // Called every other frame; the JS bridge further throttles to 10 Hz and
+    // the Worker clamps at 80 ms, so the relay stays inside its free budget.
     if ((++s_frame & 1) != 0) return;
 
     World* world = World::getWorld();
@@ -746,3 +751,95 @@ bool MultiplayerBridge::isActive()
 {
     return s_active;
 }   // isActive
+
+// ---------------------------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+// JS entry points that open the single online screen. They live in this
+// translation unit because it is always linked into the wasm build; the
+// equivalent hooks in main_menu_screen.cpp were being dropped by the linker.
+static void openSolRallyMultiplayer()
+{
+    NetworkConfig::get()->unsetNetworking();
+    MultiplayerLobby* lobby = MultiplayerLobby::getShared();
+    if (dynamic_cast<MultiplayerLobby*>(GUIEngine::getCurrentScreen()) == NULL)
+        lobby->push();
+}   // openSolRallyMultiplayer
+
+extern "C" void EMSCRIPTEN_KEEPALIVE solarallyOpenMultiplayer()
+{
+    openSolRallyMultiplayer();
+}   // solarallyOpenMultiplayer
+
+extern "C" void EMSCRIPTEN_KEEPALIVE solarallyOpenMultiplayerLobby()
+{
+    openSolRallyMultiplayer();
+}   // solarallyOpenMultiplayerLobby
+
+extern "C" void EMSCRIPTEN_KEEPALIVE solarallyOpenMultiplayerCreate()
+{
+    openSolRallyMultiplayer();
+}   // solarallyOpenMultiplayerCreate
+#endif
+
+// ---------------------------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+// Local verification helper: returns the current lobby widget texts and
+// geometry as "id|text|x|y|w|h|visible|active" lines. The JS side reads the
+// pointer with Module.UTF8ToString(); this is not used by the shipped UI.
+extern "C" const char* EMSCRIPTEN_KEEPALIVE solarallyDumpLobbyUi()
+{
+    static std::string dump;
+    dump.clear();
+    MultiplayerLobby* lobby = MultiplayerLobby::getShared();
+    if (lobby == NULL || GUIEngine::getCurrentScreen() != lobby)
+        return dump.c_str();
+
+    static const char* ids[] = {
+        "view_landing", "view_browse", "view_create", "view_kart",
+        "view_lobby", "view_results",
+        "browse_status", "browse_detail", "rooms", "browse_join",
+        "room_title", "room_status", "countdown", "room_code", "track_info",
+        "host_info", "laps_info", "track_icon", "lobby_track_preview",
+        "copy_code", "change_track", "ready", "start", "close_room",
+        "leave_room", "roster", "result_list",
+        "landing_status", "create_status", "kart_status",
+        "pill_karts", "pill_tracks", "pill_modes",
+        "room_code_icon", "host_info_icon", "laps_info_icon"
+    };
+    for (const char* id : ids)
+    {
+        GUIEngine::Widget* w = lobby->getWidget(id);
+        if (w == NULL) continue;
+        dump += id;
+        dump += "|";
+        dump += StringUtils::wideToUtf8(w->getText());
+        dump += "|";
+        dump += StringUtils::toString(w->m_x);
+        dump += "|";
+        dump += StringUtils::toString(w->m_y);
+        dump += "|";
+        dump += StringUtils::toString(w->m_w);
+        dump += "|";
+        dump += StringUtils::toString(w->m_h);
+        dump += "|";
+        dump += w->isVisible() ? "1" : "0";
+        dump += "|";
+        dump += w->isActivated() ? "1" : "0";
+        dump += "\n";
+    }
+    return dump.c_str();
+}   // solarallyDumpLobbyUi
+#endif
+
+
+// ---------------------------------------------------------------------------
+#ifdef __EMSCRIPTEN__
+extern "C" void EMSCRIPTEN_KEEPALIVE solarallyDebugBrowse()
+{
+    MultiplayerLobby* lobby = MultiplayerLobby::getShared();
+    if (lobby == NULL) return;
+    if (GUIEngine::getCurrentScreen() != lobby)
+        lobby->push();
+    lobby->debugShowBrowse();
+}   // solarallyDebugBrowse
+#endif

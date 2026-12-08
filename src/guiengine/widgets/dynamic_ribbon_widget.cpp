@@ -640,6 +640,22 @@ const std::string& DynamicRibbonWidget::getSelectionIDString(const int playerID)
 {
     RibbonWidget* row = (RibbonWidget*)(m_rows.size() == 1 ? m_rows.get(0) : getSelectedRibbon(playerID));
 
+    // Kart selection spans several rows, but Confirm is outside the grid.
+    // Remember the actual item (not just its column) when focus leaves a row.
+    if (m_properties[PROP_BUTTON_STYLE] == "kart-selection")
+    {
+        if (row != NULL)
+        {
+            const std::string& selected = row->getSelectionIDString(playerID);
+            for (unsigned int i = 0; i < m_items.size(); i++)
+                if (m_items[i].m_code_name == selected)
+                    m_selected_item[playerID] = (int)i;
+        }
+        const int selected = m_selected_item[playerID];
+        if (selected >= 0 && selected < (int)m_items.size())
+            return m_items[selected].m_code_name;
+    }
+
     if (row != NULL) return row->getSelectionIDString(playerID);
 
     static const std::string nothing = "";
@@ -649,6 +665,12 @@ const std::string& DynamicRibbonWidget::getSelectionIDString(const int playerID)
 
 irr::core::stringw DynamicRibbonWidget::getSelectionText(const int playerID)
 {
+    if (m_properties[PROP_BUTTON_STYLE] == "kart-selection")
+    {
+        const std::string& selected = getSelectionIDString(playerID);
+        for (const ItemDescription& item : m_items)
+            if (item.m_code_name == selected) return item.m_user_name;
+    }
     RibbonWidget* row = (RibbonWidget*)(m_rows.size() == 1 ? m_rows.get(0) : getSelectedRibbon(playerID));
 
     if (row != NULL) return row->getSelectionText(playerID);
@@ -974,7 +996,9 @@ void DynamicRibbonWidget::propagateSelection()
 // -----------------------------------------------------------------------------
 void DynamicRibbonWidget::updateLabel(RibbonWidget* from_this_ribbon)
 {
-    if (!m_has_label) return;
+    const bool remember_selection =
+        m_properties[PROP_BUTTON_STYLE] == "kart-selection";
+    if (!m_has_label && !remember_selection) return;
 
     // only the master player can update the label
     const int playerID = PLAYER_ID_GAME_MASTER;
@@ -989,11 +1013,14 @@ void DynamicRibbonWidget::updateLabel(RibbonWidget* from_this_ribbon)
     {
         if (m_items[n].m_code_name == selection_id)
         {
-            m_label->setText( stringw(m_items[n].m_user_name.c_str()).c_str() );
+            if (remember_selection) m_selected_item[playerID] = n;
+            if (m_has_label)
+                m_label->setText( stringw(m_items[n].m_user_name.c_str()).c_str() );
             return;
         }
     }
 
+    if (!m_has_label) return;
     if (selection_id == RibbonWidget::NO_ITEM_ID) m_label->setText( L"" );
     else                                          m_label->setText( L"Unknown Item" );
 }

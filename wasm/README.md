@@ -1,4 +1,4 @@
-# Sol Rally WASM Port
+# Arc Rally WASM Port
 
 Currently this port is still incomplete.
 

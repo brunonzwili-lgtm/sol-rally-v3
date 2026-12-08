@@ -1,6 +1,5 @@
 window.api = window.solrallyArkiv;
 
-// Neon leaderboard live update helper
 api.updateLeaderboard = function(track) {
   track = track || 'Track';
   return api.initSql().then(function(ok) {

@@ -12,7 +12,17 @@ const CORS = {
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const MAX_STATE_BYTES = 512;
-const MIN_STATE_INTERVAL_MS = 40; // 25 Hz per player
+// Free-tier shaping: incoming WebSocket messages are the scarce resource
+// (100k requests/day, 20 messages = 1 request). 80 ms accepts a 10 Hz client
+// stream with network jitter; older clients that still send at 30 Hz are
+// clamped here instead of being relayed at full rate.
+const MIN_STATE_INTERVAL_MS = 80;
+const MAX_MESSAGE_BYTES = 4096;
+const MAX_ACTIVE_ROOMS = 40;
+const ROOM_CREATE_WINDOW_MS = 60 * 60 * 1000;
+const MAX_ROOMS_PER_IP_WINDOW = 8;
+const MAX_CHAT_MESSAGES_PER_WINDOW = 40;
+const CHAT_WINDOW_MS = 5000;
 const ALLOWED_CAPACITIES = [2, 4, 6, 8];
 const ROOM_TTL_MS = 10 * 60 * 1000;
 const RECONNECT_GRACE_MS = 15 * 1000;
@@ -68,6 +78,27 @@ function clampInt(value, min, max, fallback) {
 
 function validEvmAddress(value) {
   return /^0x[0-9a-fA-F]{40}$/.test(String(value || ''));
+}
+
+function clientIp(request) {
+  return cleanString(
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For') ||
+    'unknown', 64);
+}
+
+function registryStub(env) {
+  return env.REGISTRY.get(env.REGISTRY.idFromName('rooms'));
+}
+
+async function admitRoom(env, ip) {
+  const registry = registryStub(env);
+  const res = await registry.fetch(new Request('https://registry/admit-room', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ip }),
+  }));
+  return res.json().catch(() => ({ ok: false, error: 'registry unavailable' }));
 }
 
 function phaseFor(count, max) {
@@ -177,6 +208,14 @@ export default {
         return json({ error: 'Connect an Arc wallet before creating a staked room.' }, 400);
       }
 
+      // Admission control lives in the registry so concurrent creates cannot
+      // race past the caps. This protects the free Durable Objects allotment
+      // from a single visitor opening rooms in a loop.
+      const admitted = await admitRoom(env, clientIp(request));
+      if (!admitted.ok) {
+        return json({ error: admitted.error || 'Rooms are full right now. Try again shortly.' }, 429);
+      }
+
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = makeCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -279,6 +318,37 @@ export class RoomRegistry {
       rooms[room.code] = room;
       await this.state.storage.put('rooms', rooms);
       return json({ ok: true });
+    }
+
+    if (path === '/admit-room' && request.method === 'POST') {
+      const { ip } = await request.json().catch(() => ({}));
+      const now = Date.now();
+      const rooms = await this.state.storage.get('rooms') || {};
+      let active = 0;
+      for (const room of Object.values(rooms)) {
+        if (room && now - (room.updated || 0) < ROOM_TTL_MS) active++;
+      }
+      if (active >= MAX_ACTIVE_ROOMS) {
+        return json({ ok: false, error: 'All rooms are busy right now. Try again in a few minutes.' }, 429);
+      }
+
+      // Rolling per-IP creation window. Deliberately generous for real
+      // players, tight enough that one client cannot fill the room table.
+      const limits = await this.state.storage.get('createLimits') || {};
+      const key = cleanString(ip, 64) || 'unknown';
+      const hits = (limits[key] || []).filter((t) => now - t < ROOM_CREATE_WINDOW_MS);
+      if (hits.length >= MAX_ROOMS_PER_IP_WINDOW) {
+        return json({ ok: false, error: 'You have created several rooms recently. Try again later.' }, 429);
+      }
+      hits.push(now);
+      limits[key] = hits;
+      for (const other of Object.keys(limits)) {
+        const kept = (limits[other] || []).filter((t) => now - t < ROOM_CREATE_WINDOW_MS);
+        if (kept.length) limits[other] = kept;
+        else delete limits[other];
+      }
+      await this.state.storage.put('createLimits', limits);
+      return json({ ok: true, active });
     }
 
     if (path === '/remove' && request.method === 'POST') {
@@ -763,6 +833,9 @@ export class RoomDurableObject {
     const player = this.sessions.get(ws);
     if (!player || !player.connected) return;
 
+    // A single oversized frame is never legitimate; drop it before parsing.
+    if (typeof message === 'string' && message.length > MAX_MESSAGE_BYTES) return;
+
     let data;
     try {
       data = JSON.parse(message);
@@ -770,6 +843,22 @@ export class RoomDurableObject {
       return;
     }
     if (!data || typeof data.t !== 'string') return;
+
+    // State updates already have their own interval. Everything else is a
+    // lobby action and should be rare, so a simple window stops a client from
+    // spending the room's request budget on repeated ready/kart/start spam.
+    if (data.t !== 'state') {
+      const now = Date.now();
+      if (now - (player.msgWindowStart || 0) > CHAT_WINDOW_MS) {
+        player.msgWindowStart = now;
+        player.msgCount = 0;
+      }
+      player.msgCount = (player.msgCount || 0) + 1;
+      if (player.msgCount > MAX_CHAT_MESSAGES_PER_WINDOW) {
+        this.error(ws, 'Slow down a moment.');
+        return;
+      }
+    }
 
     switch (data.t) {
       case 'kart': {

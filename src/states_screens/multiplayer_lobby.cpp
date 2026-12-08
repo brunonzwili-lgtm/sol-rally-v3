@@ -67,9 +67,12 @@ MultiplayerLobby::MultiplayerLobby() : Screen("multiplayer_lobby.stkgui")
     m_track_preview = NULL;
     m_kart_status = NULL; m_karts = NULL;
     m_room_title = NULL; m_room_status = NULL; m_countdown = NULL;
-    m_room_code = NULL; m_track_info = NULL; m_lobby_preview = NULL;
+    m_room_code = NULL; m_track_info = NULL; m_host_info = NULL;
+    m_laps_info = NULL; m_lobby_preview = NULL;
     m_roster = NULL; m_result_list = NULL;
     m_kart_locks_ready = false;
+    m_focus_rooms = false;
+    m_last_room_selection = -2;
     m_view = VIEW_LANDING;
     m_pending = PENDING_NONE;
     m_last_in_room = false;
@@ -166,6 +169,8 @@ void MultiplayerLobby::loadedFromFile()
     m_countdown = getWidget<GUIEngine::LabelWidget>("countdown");
     m_room_code = getWidget<GUIEngine::LabelWidget>("room_code");
     m_track_info = getWidget<GUIEngine::LabelWidget>("track_info");
+    m_host_info = getWidget<GUIEngine::LabelWidget>("host_info");
+    m_laps_info = getWidget<GUIEngine::LabelWidget>("laps_info");
     m_lobby_preview = getWidget<GUIEngine::IconButtonWidget>("lobby_track_preview");
     m_roster = getWidget<GUIEngine::ListWidget>("roster");
 
@@ -265,9 +270,10 @@ void MultiplayerLobby::beforeAddingWidget()
 {
     if (m_rooms != NULL)
     {
-        // Active Rooms uses card rows with their own proportions; a plain
-        // table header would break the card visual.
         m_rooms->clearColumns();
+        m_rooms->addColumn(_("Room"), 4);
+        m_rooms->addColumn(_("Track"), 3);
+        m_rooms->addColumn(_("Seats"), 2);
     }
     if (m_roster != NULL)
     {
@@ -351,9 +357,17 @@ void MultiplayerLobby::setView(View view)
         m_views[i]->setVisible(i == (int)view);
         m_views[i]->setActive(i == (int)view);
     }
-    // Do not change focus here. Unfocusing a widget in a sub-view that was just
-    // hidden (or focusing a ribbon before a row is selected) crashes the widget
-    // engine. A normal click or key event sets focus where it is needed.
+    if (view == VIEW_CREATE)
+    {
+        const bool lap_trial = m_mode != NULL && m_mode->getValue() == 1;
+        if (m_time_target != NULL) m_time_target->setActive(lap_trial);
+        if (m_laps != NULL) m_laps->setActive(!lap_trial);
+    }
+    // Some labels are shown/hidden by periodic refresh code. Re-sync their
+    // visibility with the active view so e.g. browse details cannot linger on
+    // top of the lobby after the view switches.
+    updateRoomSelection();
+    m_focus_rooms = (view == VIEW_BROWSE);
 }   // setView
 
 // ---------------------------------------------------------------------------
@@ -481,33 +495,35 @@ void MultiplayerLobby::refreshBrowser()
 
         const bool full = phase == "FULL" ||
             (max_players > 0 && players >= max_players);
-        const bool joinable = !full &&
-            (phase == "CREATED" || phase == "WAITING" || phase == "FULL");
-        const std::string status = full ? "Full" :
-            (phase == "CREATED" ? "Available" : "Waiting / Open");
-        const int status_icon = full ? ROOM_ICON_FULL :
-            (phase == "CREATED" ? ROOM_ICON_AVAILABLE : ROOM_ICON_WAITING);
+        if (full || (phase != "CREATED" && phase != "WAITING")) continue;
+        (void)quality;
+        const std::string status = (phase == "CREATED" ? "Available" : "Waiting");
+        // Full rooms are filtered out above, so every visible card gets the
+        // green "open" dot in the pill regardless of the Worker's phase name.
+        const int status_icon = ROOM_ICON_WAITING;
         const std::string seats = StringUtils::toString(players) + " / " +
             StringUtils::toString(max_players);
 
         const int index = (int)m_room_codes.size();
         if (code == selected_code) selected_index = index;
-        if (joinable && first_joinable < 0) first_joinable = index;
+        if (first_joinable < 0) first_joinable = index;
 
         m_room_codes.push_back(code);
-        m_room_joinable.push_back(joinable ? 1 : 0);
-        m_room_details.push_back("Host: " + host + "\nTrack: " + track +
-            "\nSeats: " + seats + "\nLaps: " + laps + "  |  Pack: " + quality +
-            "\nStatus: " + status + "\nCode: " + code);
+        m_room_joinable.push_back(1);
+        m_room_details.push_back(std::string("Room: ") + name +
+            "\nHost: " + host +
+            "\nTrack: " + track +
+            "\nSeats: " + seats +
+            "\nLaps: " + laps +
+            "\nStatus: " + status +
+            "\nCode: " + code);
 
         m_rooms->addItem(code, {
             GUIEngine::ListWidget::ListCell(
-                StringUtils::toWString(name + "  [" + code + "]"),
+                StringUtils::toWString(name),
                 status_icon, 5, false),
             GUIEngine::ListWidget::ListCell(StringUtils::toWString(track), -1, 4, false),
             GUIEngine::ListWidget::ListCell(StringUtils::toWString(seats), -1, 2, true),
-            GUIEngine::ListWidget::ListCell(StringUtils::toWString(status), -1, 3, true),
-            GUIEngine::ListWidget::ListCell(L"", ROOM_ICON_ARROW, 1, true),
         });
     }
 
@@ -524,17 +540,25 @@ void MultiplayerLobby::updateRoomSelection()
     const int selected = m_rooms != NULL ? m_rooms->getSelectionID() : -1;
     const bool has_room = selected >= 0 &&
         selected < (int)m_room_details.size();
+    m_last_room_selection = selected;
 
     if (m_browse_detail != NULL)
     {
-        m_browse_detail->setVisible(has_room);
+        // refreshBrowser() runs continuously, so this must not force the
+        // detail label visible while another sub-view is showing. That would
+        // paint the room details on top of the landing/create/lobby screens.
+        const bool show_detail = has_room && m_view == VIEW_BROWSE;
+        m_browse_detail->setVisible(show_detail);
         if (has_room)
             m_browse_detail->setText(StringUtils::toWString(
                 m_room_details[selected]), false);
     }
-    if (m_browse_empty_icon != NULL) m_browse_empty_icon->setVisible(!has_room);
-    if (m_browse_empty_title != NULL) m_browse_empty_title->setVisible(!has_room);
-    if (m_browse_empty_hint != NULL) m_browse_empty_hint->setVisible(!has_room);
+    if (m_browse_empty_icon != NULL)
+        m_browse_empty_icon->setVisible(!has_room && m_view == VIEW_BROWSE);
+    if (m_browse_empty_title != NULL)
+        m_browse_empty_title->setVisible(!has_room && m_view == VIEW_BROWSE);
+    if (m_browse_empty_hint != NULL)
+        m_browse_empty_hint->setVisible(!has_room && m_view == VIEW_BROWSE);
 
     GUIEngine::ButtonWidget* join =
         getWidget<GUIEngine::ButtonWidget>("browse_join");
@@ -592,22 +616,33 @@ void MultiplayerLobby::refreshUi()
     if (m_room_code != NULL)
         m_room_code->setText(StringUtils::toWString(
             code.empty() ? std::string("Room code: ----") : std::string("Room code: ") + code), false);
-    if (m_track_info != NULL)
+
+    // Track is published as an ident; show the human-readable track name.
+    irr::core::stringw track_title = StringUtils::toWString(track);
+    if (track_manager != NULL)
     {
-        std::string info = "Track: " + track + "  |  Host: " + host;
-        if (mode == "lap_trial")
-            info += "  |  Lap Trial: " + StringUtils::toString(time_target / 60) + " min";
-        else
-            info += "  |  Laps: " + StringUtils::toString(laps);
-        info += "  |  Pack: " + quality;
-        if (stake_usdc > 0)
-            info += "  |  Stake: " + StringUtils::toString(stake_usdc) + " USDC";
-        else
-            info += "  |  Free entry";
-        if (!settlement.empty())
-            info += "  |  " + settlement;
-        m_track_info->setText(StringUtils::toWString(info), false);
+        const Track* t = track_manager->getTrack(track);
+        if (t != NULL) track_title = t->getName();
     }
+    if (m_track_info != NULL)
+        m_track_info->setText(_("Track: %s", track_title.c_str()), false);
+    if (m_host_info != NULL)
+        m_host_info->setText(
+            _("Host: %s", StringUtils::toWString(host).c_str()), false);
+    if (m_laps_info != NULL)
+    {
+        if (mode == "lap_trial")
+            m_laps_info->setText(_("Lap Trial: %d min", time_target / 60), false);
+        else
+            m_laps_info->setText(_("Laps: %d", laps), false);
+    }
+    // Pack and stake are intentionally left out of the room details. A settled
+    // pot is still reported in the status line.
+    (void)quality;
+    (void)stake_usdc;
+    if (!settlement.empty() && m_room_status != NULL)
+        m_room_status->setText(StringUtils::toWString(
+            status + "  -  " + settlement), false);
     if (m_countdown != NULL)
     {
         m_countdown->setText(countdown > 0
@@ -636,14 +671,18 @@ void MultiplayerLobby::refreshUi()
     // Button activation is driven by widget names so hidden views can never
     // receive focus.
     const bool can_ready = in_room && (phase == "WAITING" || phase == "FULL");
-    getWidget<GUIEngine::ButtonWidget>("ready")->setActive(can_ready);
-    getWidget<GUIEngine::ButtonWidget>("start")->setActive(in_room && is_host && can_ready);
-    getWidget<GUIEngine::ButtonWidget>("rematch")->setActive(in_room && phase == "RESULTS");
-    getWidget<GUIEngine::ButtonWidget>("close_room")->setActive(in_room && is_host);
-    getWidget<GUIEngine::ButtonWidget>("change_track")->setActive(in_room && is_host && can_ready);
-    getWidget<GUIEngine::ButtonWidget>("copy_code")->setActive(in_room);
-    getWidget<GUIEngine::ButtonWidget>("share_link")->setActive(in_room);
-    getWidget<GUIEngine::ButtonWidget>("results_rematch")->setActive(in_room && is_host && phase == "RESULTS");
+    const auto set_button = [this](const char* id, bool active)
+    {
+        GUIEngine::ButtonWidget* button =
+            getWidget<GUIEngine::ButtonWidget>(id);
+        if (button != NULL) button->setActive(active);
+    };
+    set_button("ready", can_ready);
+    set_button("start", in_room && is_host && can_ready);
+    set_button("close_room", in_room && is_host);
+    set_button("change_track", in_room && is_host && can_ready);
+    set_button("copy_code", in_room);
+    set_button("results_rematch", in_room && is_host && phase == "RESULTS");
 
     if (m_roster != NULL)
     {
@@ -659,7 +698,13 @@ void MultiplayerLobby::refreshUi()
             while (std::getline(cells, cell, '|')) f.push_back(cell);
             std::string name = f.size() > 1 ? f[1] : "?";
             if (f.size() > 2 && f[2] == "HOST") name += " (HOST)";
-            const std::string kart = f.size() > 4 ? f[4] : "";
+            std::string kart = f.size() > 4 ? f[4] : "";
+            if (!kart.empty() && kart_properties_manager != NULL)
+            {
+                const KartProperties* kp =
+                    kart_properties_manager->getKart(kart);
+                if (kp != NULL) kart = StringUtils::wideToUtf8(kp->getName());
+            }
             std::string state = f.size() > 3 && !f[3].empty() ? f[3] : "";
             if (f.size() > 5 && f[5] == "OFFLINE") state += " OFFLINE";
             m_roster->addItem(StringUtils::toString(i), {
@@ -714,6 +759,30 @@ void MultiplayerLobby::onUpdate(float dt)
     refreshBrowser();
     refreshUi();
     refreshKartLocks();
+    if (m_view == VIEW_BROWSE && m_focus_rooms && m_rooms != NULL &&
+        m_rooms->getItemCount() > 0)
+    {
+        m_rooms->setFocusForPlayer(PLAYER_ID_GAME_MASTER);
+        m_focus_rooms = false;
+    }
+    // List selection changes do not raise a screen callback, so poll the
+    // selected row here to keep the right-hand detail panel in sync while the
+    // player arrows or clicks through the room cards.
+    if (m_view == VIEW_BROWSE && m_rooms != NULL &&
+        m_rooms->getSelectionID() != m_last_room_selection)
+    {
+        updateRoomSelection();
+    }
+    if (m_view == VIEW_KART && m_karts != NULL && m_kart_status != NULL)
+    {
+        const irr::core::stringw selected = m_karts->getSelectionText(PLAYER_ID_GAME_MASTER);
+        if (!selected.empty())
+        {
+            const irr::core::stringw text = _("Selected: %s", selected.c_str());
+            if (m_kart_status->getText() != text)
+                m_kart_status->setText(text, false);
+        }
+    }
 }   // onUpdate
 
 // ---------------------------------------------------------------------------
@@ -728,6 +797,14 @@ void MultiplayerLobby::chooseKartThen(Pending action, const std::string& code)
             "Pick a kart, then confirm."), false);
     }
     setView(VIEW_KART);
+    // Select a real item after the grid becomes active, without changing
+    // focus on a widget in the sub-view that was just hidden.
+    if (m_karts != NULL && !m_kart_ids.empty())
+    {
+        const std::string selected = m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER);
+        if (!m_karts->setSelection(selected, PLAYER_ID_GAME_MASTER, false))
+            m_karts->setSelection(0, PLAYER_ID_GAME_MASTER, false);
+    }
 }   // chooseKartThen
 
 // ---------------------------------------------------------------------------
@@ -884,7 +961,7 @@ void MultiplayerLobby::eventCallback(GUIEngine::Widget* /*widget*/,
     {
         MultiplayerBridge::uiStartRace();
     }
-    else if (name == "rematch" || name == "results_rematch")
+    else if (name == "results_rematch")
     {
         MultiplayerBridge::uiRematch();
     }
@@ -905,10 +982,6 @@ void MultiplayerLobby::eventCallback(GUIEngine::Widget* /*widget*/,
     else if (name == "copy_code")
     {
         MultiplayerBridge::uiCopyCode();
-    }
-    else if (name == "share_link")
-    {
-        MultiplayerBridge::uiShareLink();
     }
     else if (name == "change_track")
     {

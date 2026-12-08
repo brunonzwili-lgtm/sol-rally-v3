@@ -4,6 +4,8 @@
 **/._*
 -w
 AUTH_PLAN.md
+neon-config.js
+icon-preview/
 game/data_low/
 game/data_mid/
 game/data_high/

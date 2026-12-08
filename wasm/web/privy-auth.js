@@ -1,7 +1,3 @@
-// privy-auth.js - Privy identity + embedded wallets for Sol Rally.
-// Plain browser ES module, no build step. Nothing runs until privy-config.js
-// has a public App ID. This module owns the client; UI pages call into it.
-
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@privy-io/js-sdk-core@0.80.0/+esm';
 const CALLBACK_PATH = '/login-callback.html';
 
@@ -16,10 +12,6 @@ let ethereumProviderCache = { address: '', provider: null };
 
 const AUTH_CHANNEL = 'solrally-auth';
 
-// COOP same-origin is required by the game's SharedArrayBuffer, and it severs
-// window.opener when the OAuth popup crosses origins. BroadcastChannel and a
-// localStorage event are same-origin only, so they survive that hop and let
-// the callback tell the running game that sign-in completed.
 function publishSignedIn() {
   const payload = { type: 'solrally-signed-in', at: Date.now() };
   try { localStorage.setItem('solrally-signin-event', JSON.stringify(payload)); }
@@ -43,14 +35,13 @@ export function setUiStatus(msg) {
     if (el) el.textContent = text;
   }
   globalThis.__solrallyPrivyStatus = text;
-  // The in-game Player Account screen drains this through NightBridge.
+
   globalThis.__solrallyStatus = text;
   globalThis.__solrallyStatusReady = 1;
   const g = document.getElementById('privy_google');
   if (g) g.disabled = !configured();
 }
 
-// The SDK throws "No tokens found in storage" when nobody is signed in.
 export async function existingUser(p) {
   try {
     const result = await p.user.get();
@@ -71,9 +62,7 @@ function cleanNicknamePart(value) {
 }
 
 function nicknameFromUser(user) {
-  // The sign-in email is the most predictable suggestion. Strip the domain and
-  // any +tag, then fall back to the provider profile name for accounts without
-  // an email attached.
+
   const email = emailFromUser(user);
   if (email) {
     const at = email.indexOf('@');
@@ -97,9 +86,6 @@ function solrallyId(user) {
   return 'SR-' + (compact.slice(-6) || 'RACER');
 }
 
-// First-time players get a suggestion based on their sign-in email and Sol
-// Rally ID. The game shows it as a placeholder, leaving the field empty so the
-// player can type their own name without deleting anything first.
 function suggestedNickname(user) {
   return ('[' + solrallyId(user) + '] ' + nicknameFromUser(user)).slice(0, 24);
 }
@@ -112,8 +98,7 @@ function validEmail(value) {
 function emailFromUser(user) {
   if (!user) return '';
   const candidates = [];
-  // Privy exposes the primary email as user.email.address, social emails as
-  // user.<provider>.email, and linked accounts as type:'email', address:'...'.
+
   if (user.email) candidates.push(typeof user.email === 'string' ? user.email : user.email.address);
   for (const key of ['google', 'apple', 'twitter', 'discord', 'telegram',
                      'github', 'farcaster', 'instagram', 'linkedin', 'spotify']) {
@@ -142,7 +127,7 @@ export async function getClient() {
     sdk = await import(SDK_URL);
     const Privy = sdk.default;
     if (typeof Privy !== 'function') throw new Error('Privy SDK did not load');
-    // Only one client per application, per Privy's requirement.
+
     privy = new Privy({
       appId: c.appId,
       clientId: c.clientId || undefined,
@@ -211,21 +196,33 @@ export async function adoptUser(user, label) {
     try { known = !!(await api.isKnownPrivyUser(user.id)); } catch (_) { known = true; }
   }
   const pending = api && typeof api.pendingNickname === 'function'
-    ? api.pendingNickname() : '';
+    ? api.pendingNickname(user.id) : '';
   const stored = api && typeof api.privyUserNickname === 'function'
     ? api.privyUserNickname(user.id) : '';
-  let nickname = known
-    ? (stored ||
-       (api && typeof api.sessionNickname === 'function' ? api.sessionNickname() : '') ||
-       nicknameFromUser(user))
-    : suggestedNickname(user);
-  if (pending) nickname = pending;
+  const sessionNick = api && typeof api.privySessionNickname === 'function'
+    ? api.privySessionNickname(user.id) : '';
+  const suggestion = suggestedNickname(user);
 
-  const needsNickname = !known || !!pending;
+  let nickname = '';
+  let needsNickname = false;
+  if (!known) {
+    nickname = pending || suggestion;
+    needsNickname = true;
+  } else if (stored) {
+    nickname = stored;
+    try { if (pending && typeof api.setPendingNickname === 'function') api.setPendingNickname(''); } catch (_) {}
+  } else if (sessionNick) {
+    nickname = sessionNick;
+    try { if (pending && typeof api.setPendingNickname === 'function') api.setPendingNickname(''); } catch (_) {}
+  } else {
+    nickname = pending || suggestion;
+    needsNickname = true;
+  }
+
   globalThis.__solrallyNeedsNickname = needsNickname;
   globalThis.__solrallySuggestedNickname = nickname;
   if (needsNickname && api && typeof api.setPendingNickname === 'function')
-    api.setPendingNickname(nickname);
+    api.setPendingNickname(nickname, user.id);
 
   if (api && typeof api.setPrivySession === 'function') {
     await api.setPrivySession({
@@ -273,8 +270,7 @@ function report(e) {
 }
 
 export async function startOAuth(provider, popup) {
-  // Remember whether this flow uses a popup. window.opener is null by the
-  // time the callback returns (COOP), but a cookie on our own origin is not.
+
   try {
     document.cookie = popup
       ? 'solrally_oauth_popup=1; path=/; SameSite=Lax'
@@ -283,22 +279,17 @@ export async function startOAuth(provider, popup) {
   const p = await getClient();
   const redirectURI = new URL(CALLBACK_PATH, window.location.origin).toString();
   const init = await p.auth.oauth.generateURL(provider, redirectURI);
-  // The SDK returns {url: '...'}, not a bare string.
+
   const oauthURL = typeof init === 'string' ? init : (init && init.url);
   if (!oauthURL) throw new Error('Privy did not return an OAuth URL');
   setUiStatus('Opening ' + provider + ' sign-in…');
-  // accounts.google.com (and the other providers) send X-Frame-Options: DENY,
-  // so the in-game overlay iframe must use a real top-level popup instead of
-  // navigating itself. The popup is opened synchronously from the click
-  // handler in privy-login.js, then navigated here once the URL is ready.
+
   if (popup) popup.location.assign(oauthURL);
   else window.location.assign(oauthURL);
 }
 
 export async function signInWithGoogle() { return startOAuth('google'); }
 
-// OTP methods used by both /login.html and the in-game Player Account screen.
-// The SDK calls phone OTP "phone", never "sms".
 function otpApi(type) { return (type === 'sms' ? 'phone' : 'email'); }
 
 export async function sendCode(type, value) {
@@ -331,9 +322,6 @@ export async function handleCallback() {
   return adoptUser(user, 'Social');
 }
 
-// EIP-1193 provider for the signed-in Privy embedded Ethereum wallet. Arc is
-// an EVM chain, so the same provider signs USDC transfers on Arc testnet or
-// mainnet once the network is enabled for the Privy app.
 export async function getEthereumProvider() {
   const p = await getClient();
   const user = currentUser || await existingUser(p);
@@ -366,15 +354,14 @@ export async function ensureWallets() {
 }
 
 export async function signOutPrivy() {
-  // The remote logout can fail (offline, expired token) but the local session
-  // must clear regardless, so the player is never left half-signed-in.
+
   try {
     if (privy) {
       const user = currentUser || await existingUser(privy);
       if (user && user.id) await privy.auth.logout({ userId: user.id });
     }
   } catch (e) {
-    // Ignore: local cleanup below is what matters to the game.
+
   } finally {
     currentUser = null;
     ethereumProviderCache = { address: '', provider: null };
@@ -402,13 +389,11 @@ export async function init(mode) {
       const isPopup = /(?:^|;\s*)solrally_oauth_popup=1(?:;|$)/.test(document.cookie);
       try { document.cookie = 'solrally_oauth_popup=; path=/; SameSite=Lax; Max-Age=0'; }
       catch (_) {}
-      // Never navigate to the landing page with a sign-in hash: that leaves
-      // the player outside the game. Signal the running game instead
-      // so it can return to the main menu.
+
       publishSignedIn();
       if (isPopup) {
         window.close();
-        // Fallback for browsers that refuse to close a script-opened tab.
+
         setTimeout(function () {
           try { window.location.replace('/login.html?oauth=done'); } catch (_) {}
         }, 500);
@@ -431,8 +416,6 @@ export async function init(mode) {
   }
 }
 
-// Installed at module load so the WASM game can call these through
-// NightBridge even before init() finishes restoring a session.
 globalThis.__solrallyPrivy = {
   ready: configured(),
   startOAuth: function (provider, popup) { return startOAuth(provider, popup); },

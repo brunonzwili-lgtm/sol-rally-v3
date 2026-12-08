@@ -1,7 +1,7 @@
 # Arc staking setup
 
-USDC staking replaces the old Solana money flow. The game keeps Privy sign-in
-and the in-game Kart Market; karts remain cosmetic.
+USDC staking replaces the old Solana money flow. The game keeps Privy sign-in;
+karts remain cosmetic.
 
 ## Networks
 

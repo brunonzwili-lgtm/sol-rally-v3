@@ -65,13 +65,6 @@ public:
     /** Hide the DOM overlay (called when the screen closes by any route). */
     static void hidePlayerAccountOverlay();
 
-    /** Show the main-menu kart marketplace as a DOM overlay. Wallet signing
-     *  runs in an in-panel checkout iframe so the player stays in the game. */
-    static void showKartMarketOverlay();
-
-    /** Hide the marketplace when the main menu is left or the player closes it. */
-    static void hideKartMarketOverlay();
-
     /** Privy social sign-in. Result/status arrives through pollStatus(). */
     static void privySignIn(const std::string &provider);
 
@@ -93,29 +86,17 @@ public:
     /** First embedded wallet address JS is holding, or "". */
     static std::string privyWalletAddress();
 
-    /** Ask JS to refresh the signed-in wallet's on-chain kart entitlements.
-     *  Non-blocking; poll with pollKartAccess() for the result. */
-    static void refreshKartAccess();
-
-    /** True once JS published a new entitlement snapshot, in which case \a out
-     *  receives the raw "ident:1|ident:0" blob. Consumes the update. */
-    static bool pollKartAccess(std::string &out);
-
-    /** True only after a successful read-only check found this entitlement.
-     *  Everything is locked by default, including on native builds. */
-    static bool isKartUnlocked(const std::string &ident);
-
-    /** Last human-readable status from the entitlement check, or "". */
-    static std::string kartAccessStatus();
-
     /** True if JS produced a status line since the last call, in which case
      *  \a out receives it. Consumes the message. */
     static bool pollStatus(std::string &out);
 
-    /** Request the leaderboard and, if it has landed, hand back the
-     *  newline-separated rows in \a out. Returns false while the query is
-     *  still in flight, so the caller can try again next frame. */
-    static bool pollLeaderboard(std::string &out);
+    /** Request the leaderboard for one track and game mode (both empty means
+     *  every record) and, if it has landed, hand back the newline-separated
+     *  rows in \a out. Returns false while the query is still in flight, so
+     *  the caller can try again next frame. */
+    static bool pollLeaderboard(std::string &out,
+                                const std::string &track_id,
+                                const std::string &mode);
 
     /** Remember a race the player just finished so it can be submitted later
      *  from the leaderboard screen. Called by World, not by the UI. */
@@ -123,7 +104,8 @@ public:
                                   const std::string &track_id,
                                   const std::string &kart,
                                   const std::string &player,
-                                  float                lap_time_ms);
+                                  float                lap_time_ms,
+                                  const std::string &mode);
 
     /** True once a race has been published and not yet submitted. */
     static bool hasRaceResult();

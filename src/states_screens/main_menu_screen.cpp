@@ -153,7 +153,7 @@ void MainMenuScreen::init()
     m_user_id = getWidget<ButtonWidget>("user-id");
     assert(m_user_id);
 
-    // Sol Rally menu styling: white labels for visibility on the dark theme.
+    // Arc Rally menu styling: white labels for visibility on the dark theme.
     // The two hero entries also get the large font for emphasis.
     const video::SColor menu_white(255, 255, 255, 255);
     const char* hero_buttons[] = {"new", "multiplayer"};
@@ -166,7 +166,7 @@ void MainMenuScreen::init()
         }
     }
     const char* strip_buttons[] = {"options", "achievements", "night_leaderboard",
-                                   "kart_market", "about", "quit"};
+                                   "about", "quit"};
     for (const char* id : strip_buttons)
     {
         if (IconButtonWidget* b = getWidget<IconButtonWidget>(id))
@@ -452,23 +452,8 @@ void openMultiplayerCreate() { openMultiplayerBrowser(); }
 void openMultiplayerRoom()   { openMultiplayerBrowser(); }
 }
 
-#ifdef __EMSCRIPTEN__
-extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayer()
-{
-    openMultiplayerBrowser();
-}   // solrallyOpenMultiplayer
-
-/** Direct bridge hook for verifying the lobby without a real click. */
-extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayerLobby()
-{
-    openMultiplayerRoom();
-}   // solrallyOpenMultiplayerLobby
-
-extern "C" void EMSCRIPTEN_KEEPALIVE solrallyOpenMultiplayerCreate()
-{
-    openMultiplayerCreate();
-}   // solrallyOpenMultiplayerCreate
-#endif
+// The JS-facing open hooks live in utils/multiplayer_bridge.cpp so they are
+// part of a translation unit that the wasm linker always keeps.
 
 // ----------------------------------------------------------------------------
 
@@ -478,7 +463,6 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
 #ifndef SERVER_ONLY
     if(name=="user-id")
     {
-        NightBridge::hideKartMarketOverlay();
         UserScreen::getInstance()->push();
         return;
     }
@@ -491,11 +475,6 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     // ---- A ribbon icon was clicked
     std::string selection =
         ribbon->getSelectionIDString(PLAYER_ID_GAME_MASTER);
-
-    // Any other main-menu destination takes over the screen, so the DOM
-    // marketplace must not keep covering it.
-    if (selection != "kart_market")
-        NightBridge::hideKartMarketOverlay();
 
     /*
     if (selection == "story")
@@ -654,7 +633,7 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     }
     else if (selection == "multiplayer")
     {
-        // Sol Rally: Online Multiplayer opens the server browser. Create is
+        // Arc Rally: Online Multiplayer opens the server browser. Create is
         // available from that screen's Create room button.
         openMultiplayerBrowser();
     }
@@ -671,13 +650,6 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     {
         NightLeaderboard *lb = new NightLeaderboard();
         lb->push();
-    }
-    else if (selection == "kart_market")
-    {
-        // Cards live in a DOM overlay so the seven racers can be shown with
-        // their real icons. Sign-in and purchases open an in-panel checkout
-        // iframe; the player never follows a link out of the game.
-        NightBridge::showKartMarketOverlay();
     }
     else if (selection == "about")
     {
@@ -785,15 +757,6 @@ void MainMenuScreen::eventCallback(Widget* widget, const std::string& name,
     }
 #endif
 }   // eventCallback
-
-// ----------------------------------------------------------------------------
-
-void MainMenuScreen::tearDown()
-{
-    // The marketplace belongs to the main menu only; never leave its DOM
-    // overlay covering a race or the multiplayer lobby.
-    NightBridge::hideKartMarketOverlay();
-}   // tearDown
 
 // ----------------------------------------------------------------------------
 

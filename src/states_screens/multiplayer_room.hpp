@@ -1,4 +1,4 @@
-// In-game room screen for Sol Rally online multiplayer.
+// In-game room screen for Arc Rally online multiplayer.
 //
 // The browser owns the WebSocket (see wasm/web/multiplayer.js); this screen
 // only calls MultiplayerBridge actions and polls the snapshot JS publishes.

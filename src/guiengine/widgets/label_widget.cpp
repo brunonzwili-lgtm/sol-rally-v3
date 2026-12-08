@@ -84,7 +84,25 @@ void LabelWidget::add()
     {
         irrwidget = GUIEngine::getGUIEnv()->addStaticText(message.c_str(), widget_size,
                                                           false, word_wrap, m_parent, -1);
+    }
+
+    // Word-wrapped labels must keep their text inside their own rectangle.
+    // Without this, Irrlicht lays the text out from the widget origin without
+    // respecting the bounds, so long room names/details paint over unrelated
+    // widgets (and appear to leak onto every multiplayer view). Plain labels
+    // keep the original unrestrained behaviour so titles/values that rely on
+    // overflow keep rendering as before.
+    if (word_wrap)
+    {
+        irrwidget->setTextRestrainedInside(true);
+        irrwidget->setNotClipped(false);
+        irrwidget->setWordWrap(true);
+    }
+    else
+    {
         irrwidget->setTextRestrainedInside(false);
+        if (m_scroll_speed <= 0)
+            irrwidget->setNotClipped(true);
     }
 
     irrwidget->setMouseCallback(Online::LinkHelper::openURLIrrElement);
@@ -118,16 +136,10 @@ void LabelWidget::add()
     }
     m_per_character_size = getCurrentFont()->getDimension(L"X").Height;
 
-    //irrwidget->setBackgroundColor( video::SColor(255,255,0,0) );
-    //irrwidget->setDrawBackground(true);
-
     m_id = m_element->getID();
 
     m_element->setTabStop(false);
     m_element->setTabGroup(false);
-
-    if (m_scroll_speed <= 0)
-        m_element->setNotClipped(true);
 
     if (!m_is_visible)
         m_element->setVisible(false);

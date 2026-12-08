@@ -1,4 +1,4 @@
-// Single in-game screen for the whole Sol Rally online flow:
+// Single in-game screen for the whole Arc Rally online flow:
 // landing -> browse / create -> kart choice -> lobby -> results.
 
 #ifndef HEADER_MULTIPLAYER_LOBBY_HPP
@@ -81,6 +81,8 @@ private:
     GUIEngine::LabelWidget*        m_countdown;
     GUIEngine::LabelWidget*        m_room_code;
     GUIEngine::LabelWidget*        m_track_info;
+    GUIEngine::LabelWidget*        m_host_info;
+    GUIEngine::LabelWidget*        m_laps_info;
     GUIEngine::IconButtonWidget*   m_lobby_preview;
     GUIEngine::ListWidget*         m_roster;
 
@@ -89,6 +91,8 @@ private:
     std::vector<std::string>       m_track_ids;
     std::vector<std::string>       m_kart_ids;
     bool                           m_kart_locks_ready;
+    bool                           m_focus_rooms;
+    int                            m_last_room_selection;
     View                           m_view;
     Pending                        m_pending;
     std::string                    m_pending_code;
@@ -144,6 +148,9 @@ public:
                                const std::string& name,
                                const int playerID) OVERRIDE;
     virtual std::string makeStatusMessage() const { return "Online Multiplayer"; }
+
+    /** Local verification helper: jump directly to the Active Rooms view. */
+    void debugShowBrowse() { setView(VIEW_BROWSE); }
 };   // MultiplayerLobby
 
 #endif

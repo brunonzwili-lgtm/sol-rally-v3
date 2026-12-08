@@ -581,7 +581,7 @@ void cmdLineHelp()
     fprintf(stdout,
     "Usage: %s [OPTIONS]\n\n"
     "Run SuperTuxKart, a go-kart racing game that features "
-    "Sol Rally racers.\n\n"
+    "Arc Rally racers.\n\n"
     "Options:\n"
     "  -N,  --no-start-screen  Immediately start race without showing a "
                               "menu.\n"
@@ -752,7 +752,7 @@ void cmdDebugHelp()
     fprintf(stdout,
     "Usage: %s [OPTIONS]\n\n"
     "Run SuperTuxKart, a go-kart racing game that features "
-    "Sol Rally racers.\n\n"
+    "Arc Rally racers.\n\n"
     "Debug options (some work only if artist debug mode is enabled):\n"
     "       --debug=s                   s=all Log everything, s=addons Log addons management,\n"
     "                                   s=gui Log GUI events, s=flyable Log flyables,\n"

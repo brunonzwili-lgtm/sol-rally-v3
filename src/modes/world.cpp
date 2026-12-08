@@ -1345,9 +1345,10 @@ void World::updateHighscores(int* best_highscore_rank)
         NightBridge::publishRaceResult(
             track ? StringUtils::wideToUtf8(track->getName()) : track_id,
             track_id,
-            k->getIdent(),
+            StringUtils::wideToUtf8(k->getName()),
             StringUtils::wideToUtf8(k->getController()->getName()),
-            k->getFinishTime() * 1000.0f);
+            k->getFinishTime() * 1000.0f,
+            RaceManager::get()->getMinorModeName());
 
         // Auto-submit the finished lap so it shows up on the leaderboard
         // without requiring a manual visit (and a connected wallet). Neon

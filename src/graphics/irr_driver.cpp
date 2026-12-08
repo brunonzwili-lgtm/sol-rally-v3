@@ -843,7 +843,7 @@ begin:
     if (!GUIEngine::isNoGraphics())
     {
         m_device->setWindowClass("SolRally");
-        m_device->setWindowCaption(L"Sol Rally");
+        m_device->setWindowCaption(L"Arc Rally");
         m_device->getVideoDriver()
             ->setTextureCreationFlag(video::ETCF_CREATE_MIP_MAPS, true);
         m_device->getVideoDriver()
