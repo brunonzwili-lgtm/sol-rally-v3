@@ -4,6 +4,7 @@
 #include "states_screens/multiplayer_kart_selection.hpp"
 
 #include "config/user_config.hpp"
+#include "states_screens/multiplayer_lobby.hpp"
 #include "states_screens/multiplayer_room.hpp"
 #include "utils/multiplayer_bridge.hpp"
 
@@ -28,6 +29,14 @@ void MultiplayerKartSelection::afterKartsChosen()
 
     m_from_overworld = false;
     m_go_to_overworld_next = false;
+
+    MultiplayerLobby* lobby = MultiplayerLobby::getShared();
+    if (lobby != NULL && lobby->hasPending()) {
+        // A lobby-driven create/join picked the kart here; continue with the
+        // auto/default kart instead of re-opening a kart picker.
+        lobby->proceedAfterKartChoice(UserConfigParams::m_default_kart);
+        return;
+    }
 
     MultiplayerRoom::getShared()->push();
 }   // afterKartsChosen

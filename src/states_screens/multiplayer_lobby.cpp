@@ -2,6 +2,7 @@
 // the socket (wasm/web/multiplayer.js); this screen only sends bridge actions
 // and renders the snapshots JavaScript publishes.
 
+#include "states_screens/multiplayer_kart_selection.hpp"
 #include "states_screens/multiplayer_lobby.hpp"
 
 #include "config/player_manager.hpp"
@@ -791,32 +792,19 @@ void MultiplayerLobby::chooseKartThen(Pending action, const std::string& code)
     m_pending = action;
     m_pending_code = code;
     refreshKartLocks();
-    if (m_kart_status != NULL)
-    {
-        m_kart_status->setText(StringUtils::toWString(
-            "Pick a kart, then confirm."), false);
-    }
-    setView(VIEW_KART);
-    // Select a real item after the grid becomes active, without changing
-    // focus on a widget in the sub-view that was just hidden.
-    if (m_karts != NULL && !m_kart_ids.empty())
-    {
-        const std::string selected = m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER);
-        if (!m_karts->setSelection(selected, PLAYER_ID_GAME_MASTER, false))
-            m_karts->setSelection(0, PLAYER_ID_GAME_MASTER, false);
-    }
+    // Kart choice now runs through the singleplayer-style kart picker. The
+    // lobby's own kart view (and its "pick a kart, then confirm" step) is no
+    // longer part of the flow; after the picker confirms we continue with the
+    // auto/default kart.
+    MultiplayerKartSelection* selection = MultiplayerKartSelection::getShared();
+    selection->setMultiplayer(false);
+    selection->setFromOverworld(false);
+    selection->push();
 }   // chooseKartThen
 
 // ---------------------------------------------------------------------------
-void MultiplayerLobby::runPending()
+void MultiplayerLobby::proceedAfterKartChoice(const std::string& kart)
 {
-    std::string kart = m_karts != NULL
-        ? m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER) : std::string();
-    if (kart.empty())
-    {
-        setStatus("Pick a kart before continuing.");
-        return;
-    }
     MultiplayerBridge::uiSetKart(kart);
 
     const Pending action = m_pending;
@@ -867,6 +855,19 @@ void MultiplayerLobby::runPending()
             setView(VIEW_LOBBY);
             break;
     }
+}   // proceedAfterKartChoice
+
+// ---------------------------------------------------------------------------
+void MultiplayerLobby::runPending()
+{
+    std::string kart = m_karts != NULL
+        ? m_karts->getSelectionIDString(PLAYER_ID_GAME_MASTER) : std::string();
+    if (kart.empty())
+    {
+        setStatus("Pick a kart before continuing.");
+        return;
+    }
+    proceedAfterKartChoice(kart);
 }   // runPending
 
 // ---------------------------------------------------------------------------

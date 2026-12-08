@@ -580,7 +580,12 @@ A room runs either a normal lap race or a simultaneous **Lap Trial**. In Lap Tri
 
 Create Room selectors have visible left/right arrows: choose a loaded track and either **Race** (set laps) or **Lap Trial** (set 1–15 minutes, default 3). The unrelated laps/minutes control is disabled for the selected mode, including when returning to the form.
 
-Quick Jump, room creation and joining share the same kart picker. It retains the selected kart and its single-player-style border when focus moves to **Confirm kart**, and shows the selected kart's name above the grid.
+Quick Jump, room creation and joining share the same kart picker, which now runs
+through the singleplayer-style kart selection screen. After the picker confirms,
+the room continues with the auto/default kart, so the lobby no longer carries its
+own separate "pick a kart, then confirm" step or kart button. The picker retains the
+selected kart and its single-player-style border when focus moves to **Confirm kart**,
+and shows the selected kart's name above the grid.
 
 A room service is already deployed and its base URL is in `config_example.json`. The Worker source (`multiplayer/worker.js`, `multiplayer/wrangler.toml`) and its protocol notes are tracked in this repository. To host your own:
 

@@ -151,6 +151,12 @@ public:
 
     /** Local verification helper: jump directly to the Active Rooms view. */
     void debugShowBrowse() { setView(VIEW_BROWSE); }
+
+    /** True while a create/join is waiting on the kart choice step. */
+    bool hasPending() const { return m_pending != PENDING_NONE; }
+
+    /** Continue a create/join once the kart was chosen (auto/default kart). */
+    void proceedAfterKartChoice(const std::string& kart);
 };   // MultiplayerLobby
 
 #endif
